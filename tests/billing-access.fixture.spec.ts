@@ -95,16 +95,21 @@ for (const width of [1280, 390, 320]) {
     await expect(page.getByText("Ativo", { exact: true })).toHaveCount(0);
     canAccess = true;
     await page.reload();
-    await expect(payment).toBeEnabled({ timeout: 30000 });
+    const courtesyPayment = page.getByRole("button", {
+      name: "Ver opções de pagamento",
+      exact: true,
+    });
+    await expect(courtesyPayment).toBeEnabled({ timeout: 30000 });
     await expect(accessField.getByText("Acesso liberado", { exact: true })).toBeVisible();
     await expect(
       page
         .getByText("Status financeiro", { exact: true })
         .locator("..")
-        .getByText("Pendente", { exact: true })
+        .getByText("Situação a conferir", { exact: true })
     ).toBeVisible();
-    await payment.focus();
-    await expect(payment).toBeFocused();
+    await expect(page.getByRole("button", { name: "Regularizar pagamento" })).toHaveCount(0);
+    await courtesyPayment.focus();
+    await expect(courtesyPayment).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
