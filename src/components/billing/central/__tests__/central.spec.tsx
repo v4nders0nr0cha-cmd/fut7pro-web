@@ -5,6 +5,9 @@ import FinancialDialogs from "../FinancialDialogs";
 import PaymentsPanel from "../PaymentsPanel";
 import BenefitsPanel from "../BenefitsPanel";
 import PlansPanel from "../PlansPanel";
+import PaymentConfirmationNotice, {
+  PAYMENT_CONFIRMATION_MESSAGE,
+} from "../PaymentConfirmationNotice";
 import useSubscription from "@/hooks/useSubscription";
 import BillingAPI from "@/lib/api/billing";
 import { centralRequest, historyRequest } from "@/lib/api/subscription-central";
@@ -12,6 +15,7 @@ jest.mock("@/hooks/useSubscription");
 jest.mock("@/lib/api/subscription-central", () => ({
   centralRequest: jest.fn(),
   historyRequest: jest.fn(),
+  reconcileInvoice: jest.fn(),
 }));
 jest.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { email: principalEmail, name: "Admin" } } }),
@@ -115,6 +119,65 @@ function hook() {
     refreshPlans: jest.fn(),
   };
 }
+it("explica cortesia confirmada e não transforma três PIX expirados em dívida", async () => {
+  const officialAccess = {
+    ...access,
+    canAccess: true,
+    blocked: false,
+    source: "COMPENSATION",
+    compensationActive: true,
+    effectiveAccessUntil: "2026-12-15T10:41:18Z",
+  };
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscriptionStatus: {
+      access: officialAccess,
+      financialStatus: { code: "VENCIDO", label: "Pagamento vencido" },
+    },
+  }));
+  (historyRequest as jest.Mock).mockResolvedValue({
+    subscription: {
+      id: "sub-a",
+      tenantId: "a",
+      status: "past_due",
+      amountCents: 15000,
+      createdAt: "2026-01-01",
+      periodIsProspective: true,
+      currentPeriodEnd: "2027-01-15",
+    },
+    access: officialAccess,
+    activeAccessBenefit: {
+      source: "ADMIN_ADJUSTMENT",
+      days: 90,
+      reasonCategory: "COMMERCIAL_COURTESY",
+      customerReason: "Cortesia",
+      newAccessUntil: "2026-12-15T10:41:18Z",
+    },
+    invoices: {
+      pending: 0,
+      confirmed: 0,
+      pixAttempts: 3,
+      pixExpired: 3,
+      pixCanceled: 0,
+      overdueConfirmed: 0,
+      attemptsAreNotDebt: true,
+      assessmentComplete: true,
+    },
+  });
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  expect(await screen.findByText("Você está usando o Fut7Pro grátis!")).toBeInTheDocument();
+  expect(screen.getByText(/mais 90 dias de acesso/)).toBeInTheDocument();
+  expect(screen.getByText("3 tentativas PIX registradas")).toBeInTheDocument();
+  expect(screen.getByText(/não comprovam, por si só, mensalidades em dívida/)).toBeInTheDocument();
+  expect(screen.queryByText("Pagamento vencido")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Regularizar pagamento" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Ver opções de pagamento" })).toBeEnabled();
+});
+
 function Harness({ children }: { children: React.ReactNode }) {
   return (
     <CentralProvider>
@@ -163,6 +226,53 @@ beforeEach(() => {
           currentCouponTerms: null,
         }
   );
+});
+it("pagamento localizado oferece suporte sem inadimplência nem nova cobrança", async () => {
+  (centralRequest as jest.Mock).mockResolvedValue({
+    tenantId: group,
+    subscriptionId: `sub-${group}`,
+    capabilities: { ...caps, paymentConfirmationPending: true, canPay: true },
+  });
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscription: { ...hook().subscription, status: "past_due" },
+    subscriptionStatus: {
+      access,
+      financialStatus: {
+        code: "VENCIDO",
+        label: "Pagamento vencido",
+        message: "Regularize seu pagamento",
+      },
+    },
+  }));
+  (historyRequest as jest.Mock).mockResolvedValue({
+    subscription: { id: "sub-a", tenantId: "a", status: "past_due", amountCents: 15000 },
+    access,
+    financialStatus: { code: "VENCIDO", label: "Pagamento vencido" },
+  });
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  expect(await screen.findByText(PAYMENT_CONFIRMATION_MESSAGE)).toBeInTheDocument();
+  expect(screen.getAllByText("Contrato em conferência").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Pagamento vencido", { exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByText("Regularize seu pagamento")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /pagamento|Pagar cobrança/i })
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Solicitar conferência ao suporte" })).toHaveAttribute(
+    "href",
+    expect.stringContaining("https://wa.me/")
+  );
+  expect(BillingAPI.createPixCharge).not.toHaveBeenCalled();
+});
+it("orientação compartilhada do pagamento localizado não promete prazo", () => {
+  render(<PaymentConfirmationNotice />);
+  expect(screen.getByText(PAYMENT_CONFIRMATION_MESSAGE)).toBeInTheDocument();
+  expect(screen.getByText(/Se a confirmação continuar pendente/)).toBeInTheDocument();
+  expect(screen.queryByText(/minutos|horas|até amanhã/i)).not.toBeInTheDocument();
 });
 it("não sugere dívida no teste gratuito e remove atalhos redundantes", async () => {
   (useSubscription as jest.Mock).mockImplementation(() => ({
