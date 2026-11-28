@@ -6,6 +6,7 @@ import { ShieldCheck, ShieldAlert, ArrowUpRight } from "lucide-react";
 import { useCentral } from "./CentralProvider";
 import { Empty, Notice, Pill, Skeleton } from "./Common";
 import { date, money, statusLabel, accessSource } from "./presentation";
+import PaymentConfirmationNotice from "./PaymentConfirmationNotice";
 import RecordTimeline from "./RecordTimeline";
 import { paymentActionLabel } from "./payment-presentation";
 import { formatBillingPlanLabel } from "@/utils/billing-plan-label";
@@ -43,21 +44,26 @@ export default function OverviewPanel() {
   const benefit = overview?.activeAccessBenefit;
   const free = accessKnown && allowed && Boolean(benefit);
   const assessment = overview?.invoices?.attemptsAreNotDebt === true ? overview.invoices : null;
-  const overdue = (assessment?.overdueConfirmed ?? 0) > 0;
-  const neutralPayment = assessment ? !overdue : Boolean(allowed && access?.compensationActive);
-  const financialLabel = assessment
-    ? overdue
-      ? "Pagamento vencido confirmado"
-      : (assessment.confirmationPending ?? 0) > 0
-        ? "Pagamento em confirmação"
-        : financial?.code === "EM_DIA"
-          ? financial.label
-          : assessment.pending > 0
-            ? "Aguardando ou a conferir"
-            : "Sem pagamento vencido comprovado"
-    : neutralPayment
-      ? "Situação a conferir"
-      : financial?.label || "Não informado";
+  const confirmationPending =
+    caps?.paymentConfirmationPending === true || (assessment?.confirmationPending ?? 0) > 0;
+  const overdue = !confirmationPending && (assessment?.overdueConfirmed ?? 0) > 0;
+  const neutralPayment =
+    confirmationPending || (assessment ? !overdue : Boolean(allowed && access?.compensationActive));
+  const financialLabel = confirmationPending
+    ? "Pagamento em confirmação"
+    : assessment
+      ? overdue
+        ? "Pagamento vencido confirmado"
+        : (assessment.confirmationPending ?? 0) > 0
+          ? "Pagamento em confirmação"
+          : financial?.code === "EM_DIA"
+            ? financial.label
+            : assessment.pending > 0
+              ? "Aguardando ou a conferir"
+              : "Sem pagamento vencido comprovado"
+      : neutralPayment
+        ? "Situação a conferir"
+        : financial?.label || "Não informado";
   const contractLabel =
     neutralPayment && (overview?.subscription.status || sub.status) === "past_due"
       ? "Contrato em conferência"
@@ -87,12 +93,7 @@ export default function OverviewPanel() {
           situação. Uma nova cobrança não será iniciada automaticamente.
         </Notice>
       )}
-      {caps?.paymentConfirmationPending && (
-        <Notice>
-          O Mercado Pago indica pagamento aprovado. Não pague novamente; aguarde a confirmação
-          financeira no Fut7Pro.
-        </Notice>
-      )}
+      {confirmationPending && <PaymentConfirmationNotice />}
       <div className={`${s.grid} ${s.three}`}>
         <section className={`${s.card} ${s.hero}`}>
           <h3>Plano contratado</h3>
@@ -172,15 +173,17 @@ export default function OverviewPanel() {
                 : "Situação dos pagamentos"}
           </strong>
           <p className={s.muted}>
-            {assessment && (assessment.pixAttempts ?? 0) > 0 && !overdue
-              ? `${(assessment.pixExpired ?? 0) > 0 ? `${assessment.pixExpired} ${(assessment.pixExpired ?? 0) === 1 ? "código expirou" : "códigos expiraram"}. ` : ""}${(assessment.pixCanceled ?? 0) > 0 ? `${assessment.pixCanceled} ${(assessment.pixCanceled ?? 0) === 1 ? "tentativa foi cancelada" : "tentativas foram canceladas"}. ` : ""}Esses registros não comprovam, por si só, mensalidades em dívida. Confira os detalhes em Pagamentos.`
-              : financial?.message ||
-                "Consulte as cobranças para verificar pagamentos e pendências registrados."}
+            {confirmationPending
+              ? "Pagamento localizado; a confirmação da assinatura está em andamento."
+              : assessment && (assessment.pixAttempts ?? 0) > 0 && !overdue
+                ? `${(assessment.pixExpired ?? 0) > 0 ? `${assessment.pixExpired} ${(assessment.pixExpired ?? 0) === 1 ? "código expirou" : "códigos expiraram"}. ` : ""}${(assessment.pixCanceled ?? 0) > 0 ? `${assessment.pixCanceled} ${(assessment.pixCanceled ?? 0) === 1 ? "tentativa foi cancelada" : "tentativas foram canceladas"}. ` : ""}Esses registros não comprovam, por si só, mensalidades em dívida. Confira os detalhes em Pagamentos.`
+                : financial?.message ||
+                  "Consulte as cobranças para verificar pagamentos e pendências registrados."}
           </p>
         </section>
       </div>
       <div className={s.actions}>
-        {caps?.canPay && (
+        {caps?.canPay && !confirmationPending && (
           <button
             className={s.button}
             type="button"

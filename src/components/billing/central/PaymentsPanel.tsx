@@ -13,6 +13,9 @@ import { useCentral } from "./CentralProvider";
 import useCentralResource from "./useCentralResource";
 import useCursor from "./useCursor";
 import { date, dateFilter, historicalMoney, methodLabel, statusLabel } from "./presentation";
+import PaymentConfirmationNotice, {
+  PAYMENT_CONFIRMATION_MESSAGE,
+} from "./PaymentConfirmationNotice";
 import { Empty, Notice, Pill, Restricted, Skeleton } from "./Common";
 import s from "./central.module.css";
 
@@ -83,7 +86,7 @@ function InvoiceDetails({ invoiceId, close }: { invoiceId: string | null; close:
     if (result && current()) {
       c.success(
         result.outcome === "PAYMENT_REQUIRES_CONFIRMATION"
-          ? "O Mercado Pago indica aprovação. Não pague novamente; aguarde a confirmação financeira no Fut7Pro."
+          ? PAYMENT_CONFIRMATION_MESSAGE
           : `Situação conferida no Mercado Pago: ${result.presentation.label}.`
       );
       await c.refresh();
@@ -154,20 +157,21 @@ function InvoiceDetails({ invoiceId, close }: { invoiceId: string | null; close:
                 <dd>{date(invoice.periodEnd)}</dd>
               </div>
             </dl>
-            {invoice.presentation?.pix && !invoice.paymentConfirmedAt && (
-              <Notice>
-                {invoice.presentation.code === "CONFIRMATION_PENDING"
-                  ? "O provedor indica aprovação, mas a confirmação financeira ainda não foi concluída no Fut7Pro. Não faça outro pagamento."
-                  : ["PIX_EXPIRED", "PIX_CANCELED", "PIX_REJECTED"].includes(
-                        invoice.presentation.code
-                      )
+            {invoice.presentation?.code === "CONFIRMATION_PENDING" && <PaymentConfirmationNotice />}
+            {invoice.presentation?.pix &&
+              !invoice.paymentConfirmedAt &&
+              invoice.presentation.code !== "CONFIRMATION_PENDING" && (
+                <Notice>
+                  {["PIX_EXPIRED", "PIX_CANCELED", "PIX_REJECTED"].includes(
+                    invoice.presentation.code
+                  )
                     ? "Esta é uma tentativa anterior de pagamento. Código expirado ou tentativa cancelada não comprova uma mensalidade em dívida."
                     : "Esta tentativa PIX não comprova, por si só, um período pago ou uma dívida exigível."}
-                {invoice.presentation.expiresAt && (
-                  <p>Validade registrada do código: {date(invoice.presentation.expiresAt)}.</p>
-                )}
-              </Notice>
-            )}
+                  {invoice.presentation.expiresAt && (
+                    <p>Validade registrada do código: {date(invoice.presentation.expiresAt)}.</p>
+                  )}
+                </Notice>
+              )}
             {invoice.presentation?.pix &&
               invoice.presentation.needsReconciliation &&
               c.capabilities.data?.capabilities.canReconcilePayments && (

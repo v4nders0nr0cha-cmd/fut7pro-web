@@ -5,6 +5,9 @@ import FinancialDialogs from "../FinancialDialogs";
 import PaymentsPanel from "../PaymentsPanel";
 import BenefitsPanel from "../BenefitsPanel";
 import PlansPanel from "../PlansPanel";
+import PaymentConfirmationNotice, {
+  PAYMENT_CONFIRMATION_MESSAGE,
+} from "../PaymentConfirmationNotice";
 import useSubscription from "@/hooks/useSubscription";
 import BillingAPI from "@/lib/api/billing";
 import { centralRequest, historyRequest } from "@/lib/api/subscription-central";
@@ -223,6 +226,53 @@ beforeEach(() => {
           currentCouponTerms: null,
         }
   );
+});
+it("pagamento localizado oferece suporte sem inadimplência nem nova cobrança", async () => {
+  (centralRequest as jest.Mock).mockResolvedValue({
+    tenantId: group,
+    subscriptionId: `sub-${group}`,
+    capabilities: { ...caps, paymentConfirmationPending: true, canPay: true },
+  });
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscription: { ...hook().subscription, status: "past_due" },
+    subscriptionStatus: {
+      access,
+      financialStatus: {
+        code: "VENCIDO",
+        label: "Pagamento vencido",
+        message: "Regularize seu pagamento",
+      },
+    },
+  }));
+  (historyRequest as jest.Mock).mockResolvedValue({
+    subscription: { id: "sub-a", tenantId: "a", status: "past_due", amountCents: 15000 },
+    access,
+    financialStatus: { code: "VENCIDO", label: "Pagamento vencido" },
+  });
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  expect(await screen.findByText(PAYMENT_CONFIRMATION_MESSAGE)).toBeInTheDocument();
+  expect(screen.getAllByText("Contrato em conferência").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Pagamento vencido", { exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByText("Regularize seu pagamento")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /pagamento|Pagar cobrança/i })
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Solicitar conferência ao suporte" })).toHaveAttribute(
+    "href",
+    expect.stringContaining("https://wa.me/")
+  );
+  expect(BillingAPI.createPixCharge).not.toHaveBeenCalled();
+});
+it("orientação compartilhada do pagamento localizado não promete prazo", () => {
+  render(<PaymentConfirmationNotice />);
+  expect(screen.getByText(PAYMENT_CONFIRMATION_MESSAGE)).toBeInTheDocument();
+  expect(screen.getByText(/Se a confirmação continuar pendente/)).toBeInTheDocument();
+  expect(screen.queryByText(/minutos|horas|até amanhã/i)).not.toBeInTheDocument();
 });
 it("não sugere dívida no teste gratuito e remove atalhos redundantes", async () => {
   (useSubscription as jest.Mock).mockImplementation(() => ({

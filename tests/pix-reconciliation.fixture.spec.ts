@@ -77,6 +77,7 @@ for (const width of [1280, 768, 390, 320]) {
       receiptAvailability: "NOT_RECORDED",
     });
     let reconciled = false;
+    let confirmationPending = false;
     let pixPosts = 0;
     await page.route("**/api/admin/billing/**", async (route) => {
       const url = new URL(route.request().url()),
@@ -116,7 +117,8 @@ for (const width of [1280, 768, 390, 320]) {
           capabilities: {
             canViewHistory: true,
             canReconcilePayments: true,
-            canPay: true,
+            canPay: !confirmationPending,
+            paymentConfirmationPending: confirmationPending,
             canUseRecurring: true,
             canUsePix: true,
             canCancel: true,
@@ -142,6 +144,7 @@ for (const width of [1280, 768, 390, 320]) {
             pixExpired: reconciled ? 2 : 3,
             pixCanceled: reconciled ? 1 : 0,
             overdueConfirmed: 0,
+            confirmationPending: confirmationPending ? 1 : 0,
             attemptsAreNotDebt: true,
             assessmentComplete: true,
           },
@@ -243,6 +246,26 @@ for (const width of [1280, 768, 390, 320]) {
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(detail).toBeFocused();
+    confirmationPending = true;
+    await nav.getByRole("link", { name: "Visão geral", exact: true }).click();
+    await expect(
+      page.getByText(
+        "Seu pagamento foi localizado. Estamos confirmando a liberação da sua assinatura. Não é necessário pagar novamente.",
+        { exact: true }
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Solicitar conferência ao suporte" })
+    ).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+    await expect(
+      page.getByRole("button", {
+        name: /Regularizar pagamento|Ver opções de pagamento|Pagar cobrança/,
+      })
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`pix-confirmation-pending-${width}.png`),
+      fullPage: true,
+    });
     expect(pixPosts).toBe(0);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)

@@ -97,6 +97,9 @@ export const eventLabel = (value: string) =>
     REFUND_RECORDED: "Devolução registrada",
     INVOICE_STATUS_CHANGED: "Situação da cobrança atualizada",
     PAYMENT_STATUS_RECONCILED: "Pagamento conferido no Mercado Pago",
+    PAYMENT_RECOVERY_PREVIEWED: "Recuperação de pagamento simulada",
+    PAYMENT_RECOVERY_CONFIRMED: "Conferência financeira concluída",
+    PAYMENT_RECOVERY_FAILED: "Recuperação de pagamento não concluída",
     DAYS_GRANTED: "Dias concedidos",
     DAYS_REVERTED: "Concessão revertida",
   })[value] || "Atualização registrada";
