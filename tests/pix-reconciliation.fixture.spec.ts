@@ -248,6 +248,7 @@ for (const width of [1280, 768, 390, 320]) {
     await expect(detail).toBeFocused();
     confirmationPending = true;
     await nav.getByRole("link", { name: "Visão geral", exact: true }).click();
+    await page.getByRole("button", { name: "Atualizar", exact: true }).click();
     await expect(
       page.getByText(
         "Seu pagamento foi localizado. Estamos confirmando a liberação da sua assinatura. Não é necessário pagar novamente.",
