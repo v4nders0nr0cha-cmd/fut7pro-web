@@ -284,7 +284,11 @@ export default function PaymentsPanel() {
     else next.delete("cobranca");
     router.replace(`/admin/assinatura/pagamentos${next.size ? `?${next}` : ""}`, { scroll: false });
   };
-  if (c.capabilities.loading || (c.subscriptionLoading && !c.subscription)) return <Skeleton />;
+  if (
+    (c.capabilities.loading && !c.capabilities.data) ||
+    (c.subscriptionLoading && !c.subscription)
+  )
+    return <Skeleton />;
   if (c.capabilities.error)
     return (
       <Notice error retry={c.capabilities.retry}>
