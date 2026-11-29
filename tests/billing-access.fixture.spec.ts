@@ -85,12 +85,12 @@ for (const width of [1280, 390, 320]) {
       )
       .toBe("grupo-fixture");
     await openSubscriptionCentral(page);
-    const payment = page.getByRole("button", { name: "Opções de pagamento", exact: true });
+    const payment = page.getByRole("button", { name: "Ver opções de pagamento", exact: true });
     await expect(payment).toBeEnabled({ timeout: 30000 });
     await page.goto("/admin/financeiro/planos-limites");
     await expect(page).toHaveURL(/\/admin\/assinatura$/, { timeout: 30000 });
     await expect(payment).toBeEnabled({ timeout: 30000 });
-    const accessField = page.getByText("Status de acesso", { exact: true }).locator("..");
+    const accessField = page.getByText("Seu acesso", { exact: true }).locator("..");
     await expect(accessField.getByText("Acesso bloqueado", { exact: true })).toBeVisible();
     await expect(page.getByText("Ativo", { exact: true })).toHaveCount(0);
     canAccess = true;
@@ -105,7 +105,7 @@ for (const width of [1280, 390, 320]) {
       page
         .getByText("Status financeiro", { exact: true })
         .locator("..")
-        .getByText("Situação a conferir", { exact: true })
+        .getByText("Confira seus pagamentos", { exact: true })
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Regularizar pagamento" })).toHaveCount(0);
     await courtesyPayment.focus();

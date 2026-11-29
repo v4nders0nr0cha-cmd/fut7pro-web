@@ -182,7 +182,7 @@ for (const width of [1280, 768, 390, 320]) {
       page.getByRole("heading", { name: "Minha assinatura", exact: true })
     ).toBeVisible();
     await expect(page.getByText("Acesso liberado", { exact: true })).toBeVisible();
-    await expect(page.getByText("Situação a conferir", { exact: true })).toBeVisible();
+    await expect(page.getByText("Confira seus pagamentos", { exact: true })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Central de Assinatura" });
     await page.screenshot({ path: testInfo.outputPath(`overview-${width}.png`), fullPage: true });
     await nav.getByRole("link", { name: "Benefícios" }).click();

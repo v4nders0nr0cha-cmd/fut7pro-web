@@ -13,6 +13,8 @@ import {
 import { useCentral } from "./CentralProvider";
 import { money, dateTime, isPixExpired } from "./presentation";
 import { Notice } from "./Common";
+import useCentralResource from "./useCentralResource";
+import { historyRequest, type RecurringSnapshot } from "@/lib/api/subscription-central";
 import PaymentOptions from "./PaymentOptions";
 import { formatBillingPlanLabel } from "@/utils/billing-plan-label";
 import s from "./central.module.css";
@@ -91,7 +93,38 @@ export default function FinancialDialogs() {
   const dialog = c.dialog;
   const plan = dialog?.plan;
   const pricing = c.subscription?.pricingPreview;
+  const hasRecurring = Boolean(c.subscription?.mpPreapprovalId || caps?.hasRecurringLink);
+  const recurringQuery = useCentralResource(
+    dialog?.type === "payment" && c.subscription?.id && hasRecurring
+      ? `${c.scope}:recurring:${c.subscription.id}`
+      : null,
+    (signal) =>
+      historyRequest<RecurringSnapshot>(c.subscription!.id, "recurring-status", {}, signal),
+    c.revision
+  );
+  const remoteRecurring = hasRecurring
+    ? recurringQuery.data
+    : {
+        state: "none" as const,
+        canReplacePending: false,
+        replacementRequired: false,
+        protectedUntil: undefined,
+      };
+  const recurringUnknown =
+    hasRecurring &&
+    (recurringQuery.loading ||
+      Boolean(recurringQuery.error) ||
+      !remoteRecurring ||
+      remoteRecurring.state === "unknown");
+  const [paymentAction, setPaymentAction] = useState<"recurring" | "pix" | "coupon" | null>(null);
+  const [lastPaymentAction, setLastPaymentAction] = useState<"recurring" | "pix" | "coupon" | null>(
+    null
+  );
+  useEffect(() => {
+    setAccepted(false);
+  }, [remoteRecurring?.state, remoteRecurring?.replacementRequired]);
   const enabled = c.ready && !c.busy;
+
   const label =
     dialog?.type === "payment"
       ? pix
@@ -109,6 +142,7 @@ export default function FinancialDialogs() {
   async function recurring() {
     if (
       !enabled ||
+      recurringUnknown ||
       appliedCode ||
       !pricing ||
       !caps?.canUseRecurring ||
@@ -117,11 +151,17 @@ export default function FinancialDialogs() {
       !c.subscription
     )
       return;
+    setPaymentAction("recurring");
+    setLastPaymentAction("recurring");
     const result = await c.runAction(async () => {
-      const reply = await BillingAPI.activateSubscription(
+      const args: [string, string, boolean?] = [
         c.subscription!.id,
-        `${window.location.origin}/admin/assinatura?retorno=pagamento`
-      );
+        `${window.location.origin}/admin/assinatura?retorno=pagamento`,
+      ];
+      if (remoteRecurring?.replacementRequired && remoteRecurring.canReplacePending)
+        args.push(true);
+      const reply = await BillingAPI.activateSubscription(...args);
+
       if (
         !reply.pricing ||
         reply.pricing.totalCents !== pricing.totalCents ||
@@ -142,10 +182,25 @@ export default function FinancialDialogs() {
         );
       return url;
     });
+    setPaymentAction(null);
+    if (!result && hasRecurring) {
+      setAccepted(false);
+      recurringQuery.retry();
+    }
     if (result) window.location.assign(result);
   }
   async function createPix() {
-    if (!enabled || appliedCode || !pricing || !caps?.canUsePix || !c.subscription) return;
+    if (
+      !enabled ||
+      recurringUnknown ||
+      appliedCode ||
+      !pricing ||
+      !caps?.canUsePix ||
+      !c.subscription
+    )
+      return;
+    setPaymentAction("pix");
+    setLastPaymentAction("pix");
     const result = await c.runAction(async () => {
       const reply = await BillingAPI.createPixCharge(
         c.subscription!.id,
@@ -159,6 +214,7 @@ export default function FinancialDialogs() {
         );
       return reply;
     });
+    setPaymentAction(null);
     if (result)
       setPix({
         code: result.pix.qrCode,
@@ -172,6 +228,7 @@ export default function FinancialDialogs() {
   async function applyCoupon() {
     if (!enabled || appliedCode || !caps?.canApplyCoupon || !c.subscription || !coupon.trim())
       return;
+    setLastPaymentAction("coupon");
     const current = c.actionToken();
     const code = coupon.trim();
     const subscription = c.subscription;
@@ -277,7 +334,9 @@ export default function FinancialDialogs() {
           size={dialog?.type === "payment" ? "lg" : "md"}
         >
           <div className={s.central} style={{ padding: 0 }}>
-            {c.actionError && <Notice error>{c.actionError}</Notice>}
+            {c.actionError && (dialog?.type !== "payment" || pix) && (
+              <Notice error>{c.actionError}</Notice>
+            )}
             {c.busy && (
               <p role="status" className={s.notice}>
                 Solicitação em processamento. Aguarde a confirmação.
@@ -381,11 +440,22 @@ export default function FinancialDialogs() {
                   c.subscription?.status === "trialing" ? c.subscription.trialEnd : undefined
                 }
                 couponCode={c.subscription?.couponCode}
-                existingRecurring={Boolean(c.subscription?.mpPreapprovalId)}
-                recurringStatus={
-                  c.subscriptionStatus?.preapproval ??
-                  c.subscription?.financialStatus?.providerStatus?.preapproval ??
-                  c.subscription?.financial?.providerStatus?.preapproval
+                existingRecurring={hasRecurring}
+                recurringStatus={remoteRecurring?.state}
+                recurringUnknown={recurringUnknown}
+                recurringLoading={hasRecurring && recurringQuery.loading}
+                retryRecurring={recurringQuery.retry}
+                replacePending={Boolean(
+                  remoteRecurring?.replacementRequired && remoteRecurring.canReplacePending
+                )}
+                actionError={c.actionError}
+                errorAction={lastPaymentAction}
+                paymentAction={paymentAction}
+                protectedUntil={
+                  remoteRecurring?.protectedUntil &&
+                  Date.parse(remoteRecurring.protectedUntil) > Date.now()
+                    ? remoteRecurring.protectedUntil
+                    : undefined
                 }
                 label={
                   c.plans.find((item) => item.key === c.subscription?.planKey)?.label ||

@@ -1,13 +1,23 @@
 "use client";
 import { useEffect, useRef } from "react";
 import Image from "next/image";
-import { Info, QrCode, ChevronDown, ArrowRight } from "lucide-react";
+import { Info, QrCode, ChevronDown, ArrowRight, LoaderCircle } from "lucide-react";
 import type { ChargePricing } from "@/lib/api/billing";
 import { money, date } from "./presentation";
+import { Notice } from "./Common";
 import s from "./central.module.css";
 
 type Props = {
   label: string;
+  recurringUnknown?: boolean;
+  recurringLoading?: boolean;
+  retryRecurring?: () => void;
+  replacePending?: boolean;
+  actionError?: string | null;
+  errorAction?: "recurring" | "pix" | "coupon" | null;
+  paymentAction?: "recurring" | "pix" | "coupon" | null;
+  protectedUntil?: string;
+
   trialEnd?: string | null;
   couponCode?: string;
   existingRecurring?: boolean;
@@ -34,6 +44,12 @@ type Props = {
 
 export default function PaymentOptions(p: Props) {
   const consent = useRef<HTMLInputElement>(null);
+  const errorRegion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (p.actionError) errorRegion.current?.scrollIntoView?.({ block: "nearest" });
+  }, [p.actionError]);
+  const recurringLocked = ["authorized", "paused"].includes(p.recurringStatus || "");
+
   useEffect(() => {
     if (p.cardSelected) consent.current?.focus();
   }, [p.cardSelected]);
@@ -43,13 +59,11 @@ export default function PaymentOptions(p: Props) {
       ? `Com PIX, você paga um ${period} de cada vez. No ${period} seguinte, precisa voltar aqui e pagar novamente.`
       : "Com PIX, você paga um período de cada vez. Para renovar, precisa voltar aqui e pagar novamente.";
   const recurringNotice =
-    !p.existingRecurring || ["cancelled", "canceled", "paused"].includes(p.recurringStatus || "")
-      ? null
-      : p.recurringStatus === "authorized"
-        ? "Você já tem uma assinatura automática. Pagar com PIX não cancela essa assinatura."
-        : "Há uma assinatura vinculada ao Mercado Pago. Confira a situação antes de pagar com PIX. O PIX não cancela essa assinatura.";
+    p.existingRecurring && p.recurringStatus === "authorized"
+      ? "Você já tem uma assinatura automática autorizada. Pagar com PIX não cancela essa assinatura."
+      : null;
   const price = p.pricing;
-  const available = p.enabled && !p.quotePending && Boolean(price);
+  const available = p.enabled && !p.quotePending && !p.recurringUnknown && Boolean(price);
   return (
     <div className={s.paymentFlow}>
       <div className={s.paymentSummary}>
@@ -65,11 +79,24 @@ export default function PaymentOptions(p: Props) {
         </div>
         <span>Pagamento confirmado somente após processamento.</span>
       </div>
-      {p.trialEnd && (
+      {p.recurringUnknown && (
+        <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
+          {p.recurringLoading
+            ? "Conferindo sua assinatura automática..."
+            : "Não foi possível conferir sua assinatura automática. Tente novamente antes de continuar."}
+        </Notice>
+      )}
+      {p.protectedUntil ? (
         <p className={s.small}>
-          Teste gratuito registrado até {date(p.trialEnd)}. Confira a data da primeira cobrança no
-          Mercado Pago antes de autorizar a assinatura.
+          Seu período de acesso será preservado até {date(p.protectedUntil)}.
         </p>
+      ) : (
+        p.trialEnd && (
+          <p className={s.small}>
+            Teste gratuito registrado até {date(p.trialEnd)}. Confira a data da primeira cobrança no
+            Mercado Pago antes de autorizar a assinatura.
+          </p>
+        )
       )}
       {p.canApplyCoupon && (
         <details className={s.paymentCoupon}>
@@ -93,6 +120,9 @@ export default function PaymentOptions(p: Props) {
                 maxLength={100}
                 disabled={!p.enabled || p.quotePending}
               />
+              {p.actionError && p.errorAction === "coupon" && (
+                <Notice error>{p.actionError}</Notice>
+              )}
               <button
                 className={s.secondary}
                 type="submit"
@@ -140,15 +170,30 @@ export default function PaymentOptions(p: Props) {
             {price?.recurringDiscountApplied && (
               <p className={s.small}>Condição recorrente considerada neste valor.</p>
             )}
+            {p.actionError &&
+              p.errorAction === "recurring" &&
+              (!p.cardSelected || recurringLocked) && (
+                <div ref={errorRegion}>
+                  <Notice error>{p.actionError}</Notice>
+                </div>
+              )}
             <button
               className={s.button}
               type="button"
-              disabled={!available}
+              disabled={!available || recurringLocked}
               aria-expanded={p.cardSelected}
               aria-controls="central-card-consent"
               onClick={p.selectCard}
             >
-              Ver formas de pagamento <ArrowRight size={15} aria-hidden="true" />
+              {p.recurringStatus === "authorized" ? (
+                "Assinatura já autorizada"
+              ) : p.recurringStatus === "paused" ? (
+                "Assinatura pausada"
+              ) : (
+                <>
+                  Ver formas de pagamento <ArrowRight size={15} aria-hidden="true" />
+                </>
+              )}
             </button>
           </section>
         )}
@@ -177,14 +222,25 @@ export default function PaymentOptions(p: Props) {
             {price?.recurringDiscountApplied && (
               <p className={s.small}>Condição recorrente considerada neste valor.</p>
             )}
+            {p.actionError && p.errorAction === "pix" && <Notice error>{p.actionError}</Notice>}
             <button
               className={s.button}
               type="button"
               disabled={!available}
+              aria-busy={p.paymentAction === "pix"}
               aria-describedby={recurringNotice ? "central-pix-recurring-notice" : undefined}
               onClick={p.payPix}
             >
-              Pagar com PIX <ArrowRight size={15} aria-hidden="true" />
+              {p.paymentAction === "pix" ? (
+                <>
+                  <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> Preparando
+                  PIX...
+                </>
+              ) : (
+                <>
+                  Pagar com PIX <ArrowRight size={15} aria-hidden="true" />
+                </>
+              )}
             </button>
           </section>
         )}
@@ -245,7 +301,7 @@ export default function PaymentOptions(p: Props) {
           </button>
         </p>
       )}
-      {p.cardSelected && p.recurring && (
+      {p.cardSelected && p.recurring && !recurringLocked && (
         <section id="central-card-consent" className={s.paymentConsent}>
           <h3>Confirmar assinatura automática</h3>
           <p>
@@ -263,14 +319,35 @@ export default function PaymentOptions(p: Props) {
             />
             Autorizo as cobranças automáticas da assinatura conforme as condições apresentadas no
             checkout.
+            {p.replacePending &&
+              " Autorizo também o encerramento da tentativa anterior não concluída, se for necessário substituí-la."}
           </label>
+          {p.replacePending && (
+            <p className={s.small}>
+              A tentativa anterior só será substituída após o Mercado Pago confirmar seu
+              encerramento.
+            </p>
+          )}
+          {p.actionError && p.errorAction === "recurring" && (
+            <div ref={errorRegion}>
+              <Notice error>{p.actionError}</Notice>
+            </div>
+          )}
           <button
             className={s.button}
             type="button"
             disabled={!available || !p.accepted}
+            aria-busy={p.paymentAction === "recurring"}
             onClick={p.payCard}
           >
-            Confirmar e ir ao Mercado Pago
+            {p.paymentAction === "recurring" ? (
+              <>
+                <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> Preparando
+                assinatura...
+              </>
+            ) : (
+              "Confirmar e ir ao Mercado Pago"
+            )}
           </button>
         </section>
       )}

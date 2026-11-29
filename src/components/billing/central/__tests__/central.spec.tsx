@@ -169,10 +169,10 @@ it("explica cortesia confirmada e não transforma três PIX expirados em dívida
       <OverviewPanel />
     </Harness>
   );
-  expect(await screen.findByText("Você está usando o Fut7Pro grátis!")).toBeInTheDocument();
-  expect(screen.getByText(/mais 90 dias de acesso/)).toBeInTheDocument();
-  expect(screen.getByText("3 tentativas PIX registradas")).toBeInTheDocument();
-  expect(screen.getByText(/não comprovam, por si só, mensalidades em dívida/)).toBeInTheDocument();
+  expect(await screen.findByText("Período gratuito")).toBeInTheDocument();
+  expect(screen.getByText(/mais 90 dias grátis de cortesia/)).toBeInTheDocument();
+  expect(screen.queryByText(/tentativas PIX registradas/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/não comprovam, por si só/)).not.toBeInTheDocument();
   expect(screen.queryByText("Pagamento vencido")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Regularizar pagamento" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ver opções de pagamento" })).toBeEnabled();
@@ -303,9 +303,9 @@ it("mantém o resumo parcial quando a contagem de cobranças não está disponí
     </Harness>
   );
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Opções de pagamento" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Ver opções de pagamento" })).toBeEnabled()
   );
-  expect(screen.getByText("Situação dos pagamentos")).toBeInTheDocument();
+  expect(screen.getByText("Confira seus pagamentos")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Regularizar pagamento" })).not.toBeInTheDocument();
 });
 it("valida cupom inválido sem conceder benefício nem fechar o pagamento", async () => {
@@ -315,7 +315,7 @@ it("valida cupom inválido sem conceder benefício nem fechar o pagamento", asyn
       <OverviewPanel />
     </Harness>
   );
-  const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(payment).toBeEnabled());
   fireEvent.click(payment);
   fireEvent.click(screen.getByText("Tem um cupom de desconto?"));
@@ -337,7 +337,7 @@ it("bloqueia preços anteriores depois de aplicar cupom e renova o consentimento
       <OverviewPanel />
     </Harness>
   );
-  const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(payment).toBeEnabled());
   fireEvent.click(payment);
   fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
@@ -365,20 +365,35 @@ it.each(["authorized", "cancelled", "pending"])(
       subscriptionStatus: { ...hook().subscriptionStatus, preapproval },
       plans: [{ ...hook().plans[0], key: "yearly_essential", interval: "year" }],
     }));
+    const previousHistory = (historyRequest as jest.Mock).getMockImplementation()!;
+    (historyRequest as jest.Mock).mockImplementation((id, area, ...rest) =>
+      area === "recurring-status"
+        ? Promise.resolve({
+            state: preapproval,
+            overlapRisk: preapproval === "authorized",
+            canReplacePending: preapproval === "pending",
+            replacementRequired: false,
+          })
+        : previousHistory(id, area, ...rest)
+    );
     render(
       <Harness>
         <OverviewPanel />
       </Harness>
     );
-    const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+    const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
     await waitFor(() => expect(payment).toBeEnabled());
     fireEvent.click(payment);
     expect(screen.getByText(/um ano de cada vez. No ano seguinte/)).toBeVisible();
     if (preapproval === "authorized")
-      expect(screen.getByText(/Você já tem uma assinatura automática/)).toBeVisible();
-    else if (preapproval === "pending")
-      expect(screen.getByText(/Há uma assinatura vinculada/)).toBeVisible();
-    else expect(screen.queryByText(/não cancela essa assinatura/)).not.toBeInTheDocument();
+      expect(await screen.findByText(/Você já tem uma assinatura automática/)).toBeVisible();
+    else {
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeEnabled()
+      );
+      expect(screen.queryByText(/Você já tem uma assinatura automática/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Há uma assinatura vinculada/)).not.toBeInTheDocument();
+    }
     expect(BillingAPI.activateSubscription).not.toHaveBeenCalled();
     expect(BillingAPI.cancelSubscription).not.toHaveBeenCalled();
   }
@@ -393,7 +408,7 @@ it("não mostra código PIX quando a cobrança diverge do resumo", async () => {
       <OverviewPanel />
     </Harness>
   );
-  const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(payment).toBeEnabled());
   fireEvent.click(payment);
   expect(screen.getByRole("dialog").parentElement).toBe(document.body);
@@ -415,7 +430,7 @@ it("não aplica o cupom se o grupo mudar durante sua validação", async () => {
       <OverviewPanel />
     </Harness>
   );
-  const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(payment).toBeEnabled());
   fireEvent.click(payment);
   fireEvent.click(screen.getByText("Tem um cupom de desconto?"));
@@ -529,7 +544,7 @@ it("preserva o plano quando a confirmação falha e não permite pagar", async (
     </Harness>
   );
   expect(await screen.findByText("Essencial")).toBeInTheDocument();
-  const button = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const button = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   expect(button).toBeDisabled();
   fireEvent.click(button);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -546,7 +561,7 @@ it("impede cobrança duplicada e descarta PIX atrasado após A → B → A", asy
       <OverviewPanel />
     </Harness>
   );
-  const button = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const button = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   const pix = screen.getByRole("button", { name: "Pagar com PIX" });
@@ -587,7 +602,7 @@ it("impede uso de PIX com prazo encerrado sem cancelar ou criar outra cobrança"
       <OverviewPanel />
     </Harness>
   );
-  const payment = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const payment = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(payment).toBeEnabled());
   fireEvent.click(payment);
   fireEvent.click(screen.getByRole("button", { name: "Pagar com PIX" }));
@@ -693,7 +708,7 @@ it("descarta o diálogo e os dados privados ao mudar a conta no mesmo grupo", as
       <BenefitsPanel />
     </Harness>
   );
-  const button = await screen.findByRole("button", { name: "Pagar cobrança" });
+  const button = await screen.findByRole("button", { name: "Ver opções de pagamento" });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -729,3 +744,120 @@ it("distingue falha de consulta de ausência de cobranças e permite tentar nova
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText(/Nenhuma cobrança encontrada/)).toBeInTheDocument();
 });
+
+it.each(["unknown", "timeout"])(
+  "bloqueia decisões sobre recorrência sem confirmação autenticada: %s",
+  async (state) => {
+    (useSubscription as jest.Mock).mockImplementation(() => ({
+      ...hook(),
+      subscription: { ...hook().subscription, mpPreapprovalId: "previous" },
+    }));
+    const previous = (historyRequest as jest.Mock).getMockImplementation()!;
+    (historyRequest as jest.Mock).mockImplementation((id, area, ...rest) =>
+      area === "recurring-status"
+        ? state === "timeout"
+          ? Promise.reject(new Error("timeout"))
+          : Promise.resolve({ state: "unknown", overlapRisk: null })
+        : previous(id, area, ...rest)
+    );
+    render(
+      <Harness>
+        <OverviewPanel />
+      </Harness>
+    );
+    const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    expect(
+      await screen.findByText(/Não foi possível conferir sua assinatura automática/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeDisabled();
+    expect(BillingAPI.activateSubscription).not.toHaveBeenCalled();
+  }
+);
+it("consentimento de substituição é enviado explicitamente; carregamento e erro ficam junto da ação", async () => {
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscription: { ...hook().subscription, mpPreapprovalId: "previous" },
+  }));
+  const previous = (historyRequest as jest.Mock).getMockImplementation()!;
+  (historyRequest as jest.Mock).mockImplementation((id, area, ...rest) =>
+    area === "recurring-status"
+      ? Promise.resolve({
+          state: "pending",
+          overlapRisk: false,
+          canReplacePending: true,
+          replacementRequired: true,
+        })
+      : previous(id, area, ...rest)
+  );
+  let reject!: (reason: unknown) => void;
+  (BillingAPI.activateSubscription as jest.Mock).mockImplementation(
+    () =>
+      new Promise((_resolve, r) => {
+        reject = r;
+      })
+  );
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
+  expect(screen.getByText(/Autorizo também o encerramento/)).toBeInTheDocument();
+  const confirm = screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" });
+  expect(confirm).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(confirm);
+  expect(await screen.findByRole("button", { name: /Preparando assinatura/ })).toHaveAttribute(
+    "aria-busy",
+    "true"
+  );
+  expect(BillingAPI.activateSubscription).toHaveBeenCalledWith("sub-a", expect.any(String), true);
+  await act(async () => {
+    reject(new Error("Falha de consulta do provedor"));
+  });
+  const error = await screen.findByText(/Não foi possível confirmar a operação/);
+  const button = screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" });
+  expect(error.closest("#central-card-consent")).toBe(button.closest("#central-card-consent"));
+  expect(error.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+});
+it.each(["OVERDUE", "CONFIRMATION_PENDING", "CHECK"])(
+  "cortesia não esconde situação financeira que exige atenção: %s",
+  async (state) => {
+    const officialAccess = { ...access, canAccess: true, blocked: false, source: "COMPENSATION" };
+    (useSubscription as jest.Mock).mockImplementation(() => ({
+      ...hook(),
+      subscriptionStatus: { access: officialAccess },
+    }));
+    (historyRequest as jest.Mock).mockResolvedValue({
+      subscription: { id: "sub-a", tenantId: "a", status: "past_due" },
+      financialOverview: { state },
+      activeAccessBenefit: { days: 90, reasonCategory: "COMMERCIAL_COURTESY" },
+      access: officialAccess,
+    });
+    render(
+      <Harness>
+        <OverviewPanel />
+      </Harness>
+    );
+    expect(
+      await screen.findByText(
+        state === "OVERDUE"
+          ? "Pagamento vencido"
+          : state === "CONFIRMATION_PENDING"
+            ? "Pagamento em confirmação"
+            : "Confira seus pagamentos"
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Período gratuito")).not.toBeInTheDocument();
+  }
+);
