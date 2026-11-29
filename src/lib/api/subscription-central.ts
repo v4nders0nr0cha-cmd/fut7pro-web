@@ -232,5 +232,8 @@ export type RecurringSnapshot = {
   overlapRisk: boolean | null;
   canReplacePending: boolean;
   replacementRequired: boolean;
+  replacementToken?: string;
+  requiresSupport?: boolean;
+  supportReason?: string | null;
   protectedUntil: string;
 };

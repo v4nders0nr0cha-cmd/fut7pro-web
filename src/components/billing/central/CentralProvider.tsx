@@ -38,6 +38,7 @@ function useCentralState() {
     plan?: Plan;
   } | null>(null);
   const pending = useRef(new Map<string, symbol>());
+  const interaction = useRef(0);
   const [, renderOperation] = useState(0);
   const [feedback, setFeedback] = useState<{
     scope: string;
@@ -84,8 +85,12 @@ function useCentralState() {
     const owner = Symbol();
     const tenant = rachaId,
       slug = tenantSlug,
-      generation = clock.current.generation;
-    const current = () => alive.current && clock.current.generation === generation;
+      generation = clock.current.generation,
+      interactionId = interaction.current;
+    const current = () =>
+      alive.current &&
+      clock.current.generation === generation &&
+      interaction.current === interactionId;
     pending.current.set(tenant, owner);
     renderOperation((n) => n + 1);
     setFeedback({ scope, error: null, success: null });
@@ -128,9 +133,21 @@ function useCentralState() {
     ready,
     dialog: dialogStore?.scope === scope ? dialogStore : null,
     openDialog: (type: CentralDialogKind, plan?: Plan) => {
-      if (ready && !pending.current.has(rachaId || "")) setDialogStore({ scope, type, plan });
+      if (ready && !pending.current.has(rachaId || "")) {
+        interaction.current++;
+        setFeedback({ scope, error: null, success: null });
+        setDialogStore({ scope, type, plan });
+      }
     },
-    closeDialog: () => setDialogStore(null),
+    clearInteraction: () => {
+      interaction.current++;
+      setFeedback((value) => ({ ...value, error: null }));
+    },
+    closeDialog: () => {
+      interaction.current++;
+      setFeedback((value) => ({ ...value, error: null }));
+      setDialogStore(null);
+    },
     busy: pending.current.has(rachaId || ""),
     runAction,
     actionError: feedback.scope === scope ? feedback.error : null,
@@ -142,7 +159,11 @@ function useCentralState() {
     },
     actionToken: () => {
       const generation = clock.current.generation;
-      return () => alive.current && clock.current.generation === generation;
+      const interactionId = interaction.current;
+      return () =>
+        alive.current &&
+        clock.current.generation === generation &&
+        interaction.current === interactionId;
     },
     changed: () => {
       if (rachaId) notifyBillingChanged({ tenantId: rachaId, slug: tenantSlug || "" });

@@ -13,6 +13,9 @@ type Props = {
   recurringLoading?: boolean;
   retryRecurring?: () => void;
   replacePending?: boolean;
+  requiresSupport?: boolean;
+  supportHref?: string;
+  backToChoices?: () => void;
   actionError?: string | null;
   errorAction?: "recurring" | "pix" | "coupon" | null;
   paymentAction?: "recurring" | "pix" | "coupon" | null;
@@ -64,6 +67,110 @@ export default function PaymentOptions(p: Props) {
       : null;
   const price = p.pricing;
   const available = p.enabled && !p.quotePending && !p.recurringUnknown && Boolean(price);
+  const accessUntil = p.protectedUntil || p.trialEnd;
+  if (p.cardSelected && p.recurring && !recurringLocked)
+    return (
+      <div className={s.paymentFlow}>
+        <button
+          type="button"
+          className={s.textButton}
+          onClick={p.backToChoices}
+          disabled={!p.enabled}
+        >
+          Voltar às opções de pagamento
+        </button>
+        <section
+          id="central-card-consent"
+          className={s.paymentConsent}
+          aria-label="Confirmar Mercado Pago"
+        >
+          <Image
+            src="/images/payments/mercado-pago-logo.png"
+            alt=""
+            width={32}
+            height={24}
+            unoptimized
+          />
+          <h3>
+            Mercado Pago <span>Assinatura automática</span>
+          </h3>
+          <strong>{p.label}</strong>
+          <strong className={s.paymentPrice}>
+            {price ? money(price.totalCents) : "Consultando valor"}
+          </strong>
+          {price && (
+            <p className={s.small}>
+              {price.firstPaymentDiscountApplied
+                ? `Primeiro ${period}. Depois, ${money(price.recurringAmountCents ?? price.baseAmountCents)}/${period}.`
+                : `Valor por ${period}.`}
+            </p>
+          )}
+          {accessUntil && (
+            <p className={s.small}>Seu acesso gratuito está garantido até {date(accessUntil)}.</p>
+          )}
+          {p.couponCode && (
+            <p className={s.small}>
+              Cupom aplicado: <strong>{p.couponCode}</strong>
+            </p>
+          )}
+          <p>
+            Você poderá conferir o meio de pagamento, o valor e as datas no Mercado Pago antes de
+            confirmar.
+          </p>
+          <label>
+            <input
+              ref={consent}
+              type="checkbox"
+              checked={p.accepted}
+              onChange={(event) => p.accept(event.target.checked)}
+              disabled={!available || p.requiresSupport}
+            />
+            Autorizo a cobrança automática da assinatura.
+            {p.replacePending &&
+              " Se necessário, a tentativa anterior não concluída será encerrada para continuar."}
+          </label>
+          {p.actionError && (
+            <div ref={errorRegion}>
+              <Notice error>{p.actionError}</Notice>
+            </div>
+          )}
+          {p.requiresSupport && (
+            <Notice>
+              Precisamos conferir sua assinatura para continuar com segurança. Fale com o suporte
+              para concluir a contratação.
+            </Notice>
+          )}
+          {p.recurringUnknown && (
+            <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
+              {p.recurringLoading
+                ? "Conferindo sua assinatura..."
+                : "Não foi possível conferir sua assinatura. Tente novamente em instantes."}
+            </Notice>
+          )}
+          {p.requiresSupport && (
+            <a className={s.secondary} href={p.supportHref} target="_blank" rel="noreferrer">
+              Falar com o suporte
+            </a>
+          )}
+          <button
+            className={s.button}
+            type="button"
+            disabled={!available || !p.accepted || p.requiresSupport}
+            aria-busy={p.paymentAction === "recurring"}
+            onClick={p.payCard}
+          >
+            {p.paymentAction === "recurring" ? (
+              <>
+                <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> Preparando
+                assinatura...
+              </>
+            ) : (
+              "Continuar para o Mercado Pago"
+            )}
+          </button>
+        </section>
+      </div>
+    );
   return (
     <div className={s.paymentFlow}>
       <div className={s.paymentSummary}>
@@ -87,9 +194,7 @@ export default function PaymentOptions(p: Props) {
         </Notice>
       )}
       {p.protectedUntil ? (
-        <p className={s.small}>
-          Seu período de acesso será preservado até {date(p.protectedUntil)}.
-        </p>
+        <p className={s.small}>Seu acesso gratuito está garantido até {date(p.protectedUntil)}.</p>
       ) : (
         p.trialEnd && (
           <p className={s.small}>
@@ -284,8 +389,7 @@ export default function PaymentOptions(p: Props) {
       )}
       {p.couponCode && (
         <p className={s.small}>
-          Cupom confirmado na assinatura: <strong>{p.couponCode}</strong>. Confira as condições nos
-          valores acima e no histórico de Benefícios.
+          Cupom aplicado: <strong>{p.couponCode}</strong>
         </p>
       )}
       {p.couponMessage && (
@@ -300,56 +404,6 @@ export default function PaymentOptions(p: Props) {
             Consultar novamente
           </button>
         </p>
-      )}
-      {p.cardSelected && p.recurring && !recurringLocked && (
-        <section id="central-card-consent" className={s.paymentConsent}>
-          <h3>Confirmar assinatura automática</h3>
-          <p>
-            Você vai continuar no Mercado Pago, onde poderá conferir o meio de pagamento, o valor,
-            as datas e as condições finais antes de confirmar.
-          </p>
-          <p>Autorizar a assinatura não confirma um pagamento.</p>
-          <label>
-            <input
-              ref={consent}
-              type="checkbox"
-              checked={p.accepted}
-              onChange={(event) => p.accept(event.target.checked)}
-              disabled={!available}
-            />
-            Autorizo as cobranças automáticas da assinatura conforme as condições apresentadas no
-            checkout.
-            {p.replacePending &&
-              " Autorizo também o encerramento da tentativa anterior não concluída, se for necessário substituí-la."}
-          </label>
-          {p.replacePending && (
-            <p className={s.small}>
-              A tentativa anterior só será substituída após o Mercado Pago confirmar seu
-              encerramento.
-            </p>
-          )}
-          {p.actionError && p.errorAction === "recurring" && (
-            <div ref={errorRegion}>
-              <Notice error>{p.actionError}</Notice>
-            </div>
-          )}
-          <button
-            className={s.button}
-            type="button"
-            disabled={!available || !p.accepted}
-            aria-busy={p.paymentAction === "recurring"}
-            onClick={p.payCard}
-          >
-            {p.paymentAction === "recurring" ? (
-              <>
-                <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> Preparando
-                assinatura...
-              </>
-            ) : (
-              "Confirmar e ir ao Mercado Pago"
-            )}
-          </button>
-        </section>
       )}
     </div>
   );

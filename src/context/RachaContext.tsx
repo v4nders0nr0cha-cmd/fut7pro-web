@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
-import { rachaMap } from "@/config/rachaMap";
 import { resolvePublicTenantSlug } from "@/utils/public-links";
 import { getStoredTenantSlug, setStoredTenantSlug } from "@/utils/active-tenant";
 
@@ -50,7 +49,6 @@ export function RachaProvider({
   const pathname = usePathname() ?? "";
   const isAdminScope = pathname.startsWith("/admin");
   const slugFromPath = resolvePublicTenantSlug(pathname);
-  const defaultRachaId = Object.keys(rachaMap)[0] || "";
   const allowStoredFallback = !isAdminScope && !slugFromPath && !initialTenantSlug;
   const initialStoredSlug = typeof window !== "undefined" ? getStoredTenantSlug() : null;
   const initialSlug = (
@@ -59,7 +57,7 @@ export function RachaProvider({
     (allowStoredFallback ? initialStoredSlug || "" : "") ||
     ""
   ).trim();
-  const [rachaId, setRachaIdState] = useState<string>(defaultRachaId);
+  const [rachaId, setRachaIdState] = useState<string>("");
   const [tenantSlug, setTenantSlugState] = useState<string>(initialSlug);
 
   const setRachaId = useCallback((id: string) => {
@@ -75,9 +73,9 @@ export function RachaProvider({
   }, []);
 
   const clearRachaId = useCallback(() => {
-    setRachaIdState(defaultRachaId);
+    setRachaIdState("");
     setTenantSlugState("");
-  }, [defaultRachaId]);
+  }, []);
 
   const isRachaSelected = useMemo(() => {
     return (tenantSlug || rachaId).length > 0;
