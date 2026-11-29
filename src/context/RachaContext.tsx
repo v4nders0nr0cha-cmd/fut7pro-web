@@ -64,13 +64,17 @@ export function RachaProvider({
     setRachaIdState(id);
   }, []);
 
-  const setTenantSlug = useCallback((slug: string) => {
-    const nextSlug = slug.trim();
-    setTenantSlugState(nextSlug);
-    if (nextSlug) {
-      setStoredTenantSlug(nextSlug);
-    }
-  }, []);
+  const setTenantSlug = useCallback(
+    (slug: string) => {
+      const nextSlug = slug.trim();
+      if (nextSlug !== tenantSlug) setRachaIdState("");
+      setTenantSlugState(nextSlug);
+      if (nextSlug) {
+        setStoredTenantSlug(nextSlug);
+      }
+    },
+    [tenantSlug]
+  );
 
   const clearRachaId = useCallback(() => {
     setRachaIdState("");

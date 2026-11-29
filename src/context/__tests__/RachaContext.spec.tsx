@@ -40,6 +40,10 @@ it("aguarda o grupo real, troca o escopo e limpar não restaura o identificador 
   await waitFor(() =>
     expect(result.current.billing.subscription?.tenantId).toBe("authenticated-group-a")
   );
+  act(() => result.current.setTenantSlug("outro-grupo"));
+  expect(result.current.rachaId).toBe("");
+  expect(result.current.billing.subscription).toBeNull();
+  expect(api.getSubscriptionByTenant).toHaveBeenCalledTimes(1);
   act(() => result.current.setRachaId("authenticated-group-b"));
   expect(result.current.billing.subscription).toBeNull();
   await waitFor(() =>
