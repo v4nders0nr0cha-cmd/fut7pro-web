@@ -20,6 +20,7 @@ type Props = {
   errorAction?: "recurring" | "pix" | "coupon" | null;
   paymentAction?: "recurring" | "pix" | "coupon" | null;
   protectedUntil?: string;
+  freeAccess?: boolean;
 
   trialEnd?: string | null;
   couponCode?: string;
@@ -47,6 +48,8 @@ type Props = {
 
 export default function PaymentOptions(p: Props) {
   const consent = useRef<HTMLInputElement>(null);
+  const choice = useRef<HTMLButtonElement>(null);
+  const wasSelected = useRef(false);
   const errorRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (p.actionError) errorRegion.current?.scrollIntoView?.({ block: "nearest" });
@@ -55,6 +58,8 @@ export default function PaymentOptions(p: Props) {
 
   useEffect(() => {
     if (p.cardSelected) consent.current?.focus();
+    else if (wasSelected.current) choice.current?.focus();
+    wasSelected.current = p.cardSelected;
   }, [p.cardSelected]);
   const period = p.interval === "year" ? "ano" : p.interval === "month" ? "mês" : "período";
   const pixDescription =
@@ -100,13 +105,16 @@ export default function PaymentOptions(p: Props) {
           </strong>
           {price && (
             <p className={s.small}>
-              {price.firstPaymentDiscountApplied
+              {price.totalCents !== (price.recurringAmountCents ?? price.baseAmountCents)
                 ? `Primeiro ${period}. Depois, ${money(price.recurringAmountCents ?? price.baseAmountCents)}/${period}.`
                 : `Valor por ${period}.`}
             </p>
           )}
           {accessUntil && (
-            <p className={s.small}>Seu acesso gratuito está garantido até {date(accessUntil)}.</p>
+            <p className={s.small}>
+              Seu acesso{p.freeAccess || p.trialEnd ? " gratuito" : ""} está garantido até{" "}
+              {date(accessUntil)}.
+            </p>
           )}
           {p.couponCode && (
             <p className={s.small}>
@@ -125,9 +133,11 @@ export default function PaymentOptions(p: Props) {
               onChange={(event) => p.accept(event.target.checked)}
               disabled={!available || p.requiresSupport}
             />
-            Autorizo a cobrança automática da assinatura.
-            {p.replacePending &&
-              " Se necessário, a tentativa anterior não concluída será encerrada para continuar."}
+            <span>
+              Autorizo a cobrança automática da assinatura.
+              {p.replacePending &&
+                " Se necessário, a tentativa anterior não concluída será encerrada para continuar."}
+            </span>
           </label>
           {p.actionError && (
             <div ref={errorRegion}>
@@ -176,15 +186,7 @@ export default function PaymentOptions(p: Props) {
       <div className={s.paymentSummary}>
         <div>
           <strong>{p.label}</strong>
-          <p>
-            {p.interval === "year"
-              ? "Período anual da assinatura"
-              : p.interval === "month"
-                ? "Período mensal da assinatura"
-                : "Período do plano contratado"}
-          </p>
         </div>
-        <span>Pagamento confirmado somente após processamento.</span>
       </div>
       {p.recurringUnknown && (
         <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
@@ -194,13 +196,12 @@ export default function PaymentOptions(p: Props) {
         </Notice>
       )}
       {p.protectedUntil ? (
-        <p className={s.small}>Seu acesso gratuito está garantido até {date(p.protectedUntil)}.</p>
+        <p className={s.small}>
+          Seu acesso{p.freeAccess ? " gratuito" : ""} está garantido até {date(p.protectedUntil)}.
+        </p>
       ) : (
         p.trialEnd && (
-          <p className={s.small}>
-            Teste gratuito registrado até {date(p.trialEnd)}. Confira a data da primeira cobrança no
-            Mercado Pago antes de autorizar a assinatura.
-          </p>
+          <p className={s.small}>Seu acesso gratuito está garantido até {date(p.trialEnd)}.</p>
         )
       )}
       {p.canApplyCoupon && (
@@ -288,6 +289,7 @@ export default function PaymentOptions(p: Props) {
               disabled={!available || recurringLocked}
               aria-expanded={p.cardSelected}
               aria-controls="central-card-consent"
+              ref={choice}
               onClick={p.selectCard}
             >
               {p.recurringStatus === "authorized" ? (

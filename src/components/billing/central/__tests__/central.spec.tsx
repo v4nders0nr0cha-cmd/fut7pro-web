@@ -227,6 +227,85 @@ beforeEach(() => {
         }
   );
 });
+it.each(["close-before-response", "back-after-error"])(
+  "descarta erros da interação encerrada: %s",
+  async (flow) => {
+    let reject!: (reason: unknown) => void;
+    (BillingAPI.activateSubscription as jest.Mock).mockImplementation(
+      () =>
+        new Promise((_resolve, failure) => {
+          reject = failure;
+        })
+    );
+    render(
+      <Harness>
+        <OverviewPanel />
+      </Harness>
+    );
+    const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
+    expect(screen.queryByRole("button", { name: "Pagar com PIX" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
+    expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+    if (flow === "close-before-response") {
+      fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+      expect(open).toBeDisabled();
+    }
+    await act(async () => reject(new Error("provider unavailable")));
+    if (flow === "back-after-error") {
+      expect(await screen.findByText(/Não foi possível confirmar a operação/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Voltar às opções de pagamento" }));
+      expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
+      expect(screen.getByRole("checkbox")).not.toBeChecked();
+      fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    }
+    await waitFor(() => expect(open).toBeEnabled());
+    expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
+    fireEvent.click(open);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
+    expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+  }
+);
+it("tentativa sem comprovação oferece suporte e não repete contratação bloqueada", async () => {
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscription: { ...hook().subscription, mpPreapprovalId: "previous" },
+  }));
+  const previous = (historyRequest as jest.Mock).getMockImplementation()!;
+  (historyRequest as jest.Mock).mockImplementation((id, area, ...rest) =>
+    area === "recurring-status"
+      ? Promise.resolve({
+          state: "pending",
+          canReplacePending: false,
+          replacementRequired: true,
+          requiresSupport: true,
+        })
+      : previous(id, area, ...rest)
+  );
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
+  expect(screen.getByRole("link", { name: "Falar com o suporte" })).toHaveAttribute(
+    "href",
+    expect.stringContaining("https://wa.me/")
+  );
+  expect(screen.getByRole("button", { name: "Continuar para o Mercado Pago" })).toBeDisabled();
+  expect(BillingAPI.activateSubscription).not.toHaveBeenCalled();
+});
 it("pagamento localizado oferece suporte sem inadimplência nem nova cobrança", async () => {
   (centralRequest as jest.Mock).mockResolvedValue({
     tenantId: group,
@@ -342,13 +421,14 @@ it("bloqueia preços anteriores depois de aplicar cupom e renova o consentimento
   fireEvent.click(payment);
   fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
   fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Voltar às opções de pagamento" }));
   fireEvent.click(screen.getByText("Tem um cupom de desconto?"));
   fireEvent.change(screen.getByLabelText("Código do cupom"), { target: { value: "VALIDO" } });
   fireEvent.click(screen.getByRole("button", { name: "Aplicar cupom" }));
   expect(await screen.findByText(/Cupom aplicado à assinatura. O resumo/)).toBeInTheDocument();
-  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeDisabled();
   expect(BillingAPI.applyCouponToSubscription).toHaveBeenCalledWith("sub-a", "VALIDO");
 });
 it.each(["authorized", "cancelled", "pending"])(
@@ -789,6 +869,7 @@ it("consentimento de substituição é enviado explicitamente; carregamento e er
           overlapRisk: false,
           canReplacePending: true,
           replacementRequired: true,
+          replacementToken: "fixture-revision",
         })
       : previous(id, area, ...rest)
   );
@@ -811,8 +892,8 @@ it("consentimento de substituição é enviado explicitamente; carregamento e er
     expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeEnabled()
   );
   fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
-  expect(screen.getByText(/Autorizo também o encerramento/)).toBeInTheDocument();
-  const confirm = screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" });
+  expect(screen.getByText(/a tentativa anterior não concluída será encerrada/)).toBeInTheDocument();
+  const confirm = screen.getByRole("button", { name: "Continuar para o Mercado Pago" });
   expect(confirm).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(confirm);
@@ -820,12 +901,15 @@ it("consentimento de substituição é enviado explicitamente; carregamento e er
     "aria-busy",
     "true"
   );
-  expect(BillingAPI.activateSubscription).toHaveBeenCalledWith("sub-a", expect.any(String), true);
+  expect(BillingAPI.activateSubscription).toHaveBeenCalledWith("sub-a", expect.any(String), {
+    automatic: true,
+    replacementToken: "fixture-revision",
+  });
   await act(async () => {
     reject(new Error("Falha de consulta do provedor"));
   });
   const error = await screen.findByText(/Não foi possível confirmar a operação/);
-  const button = screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" });
+  const button = screen.getByRole("button", { name: "Continuar para o Mercado Pago" });
   expect(error.closest("#central-card-consent")).toBe(button.closest("#central-card-consent"));
   expect(error.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("checkbox")).not.toBeChecked();

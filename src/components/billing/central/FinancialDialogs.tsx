@@ -123,7 +123,8 @@ export default function FinancialDialogs() {
       (remoteRecurring?.replacementRequired &&
         (!remoteRecurring.canReplacePending || !remoteRecurring.replacementToken))
   );
-  const officialAccess = c.overview.data?.access ?? c.subscription?.access;
+  const officialAccess =
+    c.subscriptionStatus?.access ?? c.subscription?.access ?? c.overview.data?.access;
   const freeUntil =
     officialAccess?.canAccess &&
     (officialAccess.source === "TRIAL" || officialAccess.compensationActive)
@@ -191,7 +192,7 @@ export default function FinancialDialogs() {
         reply.pricing.recurringAmountCents !== pricing.recurringAmountCents
       ) {
         throw new BillingApiError(
-          "As condições do checkout mudaram. Atualize os valores antes de continuar no Mercado Pago.",
+          "As condições da assinatura mudaram. Atualize os valores antes de continuar.",
           409,
           null
         );
@@ -199,7 +200,7 @@ export default function FinancialDialogs() {
       const url = paymentHref(reply.checkoutUrl);
       if (!url)
         throw new BillingApiError(
-          "O checkout não pôde ser confirmado. Atualize a assinatura antes de continuar.",
+          "Não foi possível abrir o pagamento. Atualize a assinatura e tente novamente.",
           409,
           null
         );
@@ -459,6 +460,7 @@ export default function FinancialDialogs() {
               </>
             ) : dialog?.type === "payment" ? (
               <PaymentOptions
+                freeAccess={Boolean(freeUntil)}
                 requiresSupport={requiresSupport}
                 supportHref={buildFut7ProOfficialWhatsAppUrl(
                   "Preciso de ajuda para concluir minha assinatura do Fut7Pro."

@@ -28,7 +28,7 @@ for (const { interval, width } of scenarios) {
       recurringLinked = false;
     let remoteState = "authorized",
       replacePending = false;
-    let replacementConsent: boolean | undefined;
+    let replacementConsent: { automatic: boolean; replacementToken?: string } | undefined;
     const access = {
       canAccess: true,
       blocked: false,
@@ -81,7 +81,7 @@ for (const { interval, width } of scenarios) {
           };
         } else if (path.endsWith("activate")) {
           cardPosts++;
-          replacementConsent = route.request().postDataJSON().replacePendingCheckout;
+          replacementConsent = route.request().postDataJSON().checkoutAuthorization;
           await new Promise((resolve) => setTimeout(resolve, 700));
           return route.fulfill({
             status: 409,
@@ -130,6 +130,7 @@ for (const { interval, width } of scenarios) {
           state: remoteState,
           overlapRisk: remoteState === "authorized",
           replacementRequired: replacePending,
+          replacementToken: replacePending ? "fixture-revision" : undefined,
           canReplacePending: remoteState === "pending",
           protectedUntil: access.effectiveAccessUntil,
         };
@@ -278,9 +279,12 @@ for (const { interval, width } of scenarios) {
     await dialog.getByRole("button", { name: /Ver formas de pagamento/ }).click();
     await expect(dialog.getByRole("checkbox")).toBeFocused();
     await expect(
-      dialog.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })
+      dialog.getByRole("button", { name: "Continuar para o Mercado Pago" })
     ).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: /Pagar com PIX/ })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`confirmation-${width}.png`), fullPage: false });
     await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Voltar às opções de pagamento" }).click();
     await dialog.getByText("Tem um cupom de desconto?").click();
     await dialog.getByLabel("Código do cupom").fill("INVALIDO");
     await dialog.getByRole("button", { name: "Aplicar cupom", exact: true }).click();
@@ -295,9 +299,10 @@ for (const { interval, width } of scenarios) {
     await expect(
       dialog.getByText(interval === "month" ? /Depois:.*150,00/ : /Depois:.*1\.500,00/)
     ).toBeVisible();
+    await dialog.getByRole("button", { name: /Ver formas de pagamento/ }).click();
     await expect(dialog.getByRole("checkbox")).not.toBeChecked();
     await dialog.getByRole("checkbox").check();
-    await dialog.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" }).click();
+    await dialog.getByRole("button", { name: "Continuar para o Mercado Pago" }).click();
     await expect(dialog.getByRole("button", { name: /Preparando assinatura/ })).toHaveAttribute(
       "aria-busy",
       "true"
@@ -305,7 +310,7 @@ for (const { interval, width } of scenarios) {
     await expect(dialog.getByText(/Provedor simulado/)).toBeVisible();
     const errorRect = await dialog.getByText(/Provedor simulado/).boundingBox();
     const actionRect = await dialog
-      .getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })
+      .getByRole("button", { name: "Continuar para o Mercado Pago" })
       .boundingBox();
     expect(errorRect!.y).toBeGreaterThanOrEqual(0);
     expect(errorRect!.y + errorRect!.height).toBeLessThanOrEqual(actionRect!.y + 2);
@@ -314,8 +319,10 @@ for (const { interval, width } of scenarios) {
     expect(cardPosts).toBe(1);
     await dialog.getByRole("checkbox").uncheck();
     await expect(
-      dialog.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })
+      dialog.getByRole("button", { name: "Continuar para o Mercado Pago" })
     ).toBeDisabled();
+    await dialog.getByRole("button", { name: "Voltar às opções de pagamento" }).click();
+    await expect(dialog.getByText(/Provedor simulado/)).toHaveCount(0);
     await dialog.getByRole("button", { name: /Pagar com PIX/ }).click();
     await expect(page.getByLabel("Código PIX copia e cola")).toHaveValue(
       "PIX-FICTICIO-SEM-VALOR-PARA-PAGAMENTO"
@@ -358,11 +365,16 @@ for (const { interval, width } of scenarios) {
         await expect(dialog.getByText(/Você já tem uma assinatura automática/)).toHaveCount(0);
         if (state === "pending") {
           await dialog.getByRole("button", { name: /Ver formas de pagamento/ }).click();
-          await expect(dialog.getByText(/Autorizo também o encerramento/)).toBeVisible();
+          await expect(
+            dialog.getByText(/a tentativa anterior não concluída será encerrada/)
+          ).toBeVisible();
           await dialog.getByRole("checkbox").check();
-          await dialog.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" }).click();
+          await dialog.getByRole("button", { name: "Continuar para o Mercado Pago" }).click();
           await expect(dialog.getByText(/Provedor simulado/)).toBeVisible();
-          expect(replacementConsent).toBe(true);
+          expect(replacementConsent).toEqual({
+            automatic: true,
+            replacementToken: "fixture-revision",
+          });
         }
       }
       await page.keyboard.press("Escape");
