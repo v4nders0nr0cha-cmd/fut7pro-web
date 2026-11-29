@@ -244,13 +244,15 @@ for (const width of [1280, 768, 390, 320]) {
     await expect(regularize).toBeEnabled();
     await regularize.focus();
     await page.keyboard.press("Enter");
-    const paymentDialog = page.getByRole("dialog", { name: "Escolha como deseja pagar" });
+    const paymentDialog = page.getByRole("dialog");
     await expect(paymentDialog).toBeVisible();
     await expect(paymentDialog.getByRole("checkbox")).toHaveCount(0);
     await paymentDialog.getByRole("button", { name: "Ver formas de pagamento" }).click();
     await expect(
-      paymentDialog.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })
+      paymentDialog.getByRole("button", { name: "Continuar para o Mercado Pago" })
     ).toBeDisabled();
+    await expect(paymentDialog.getByRole("button", { name: "Pagar com PIX" })).toHaveCount(0);
+    await paymentDialog.getByRole("button", { name: "Voltar às opções de pagamento" }).click();
     await paymentDialog.getByRole("button", { name: "Pagar com PIX" }).click();
     await expect(paymentDialog.getByText(/Não foi possível confirmar a operação/)).toBeVisible();
     await page.keyboard.press("Escape");
