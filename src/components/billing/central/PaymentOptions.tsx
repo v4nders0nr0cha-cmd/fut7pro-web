@@ -81,7 +81,9 @@ export default function PaymentOptions(p: Props) {
       </div>
       {p.recurringUnknown && (
         <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
-          {p.recurringLoading ? "Conferindo sua assinatura automática..." : "Não foi possível conferir sua assinatura automática. Tente novamente antes de continuar."}
+          {p.recurringLoading
+            ? "Conferindo sua assinatura automática..."
+            : "Não foi possível conferir sua assinatura automática. Tente novamente antes de continuar."}
         </Notice>
       )}
       {p.protectedUntil ? (

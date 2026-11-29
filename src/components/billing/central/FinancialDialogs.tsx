@@ -451,7 +451,12 @@ export default function FinancialDialogs() {
                 actionError={c.actionError}
                 errorAction={lastPaymentAction}
                 paymentAction={paymentAction}
-                protectedUntil={remoteRecurring?.protectedUntil && Date.parse(remoteRecurring.protectedUntil) > Date.now() ? remoteRecurring.protectedUntil : undefined}
+                protectedUntil={
+                  remoteRecurring?.protectedUntil &&
+                  Date.parse(remoteRecurring.protectedUntil) > Date.now()
+                    ? remoteRecurring.protectedUntil
+                    : undefined
+                }
                 label={
                   c.plans.find((item) => item.key === c.subscription?.planKey)?.label ||
                   formatBillingPlanLabel(c.subscription?.planKey || "")
