@@ -301,7 +301,8 @@ export class BillingAPI {
   // Ativar assinatura
   static async activateSubscription(
     subscriptionId: string,
-    backUrl: string
+    backUrl: string,
+    replacePendingCheckout?: boolean
   ): Promise<{
     checkoutUrl?: string;
     pricing?: ChargePricing;
@@ -315,7 +316,10 @@ export class BillingAPI {
       mpResponse?: Record<string, any>;
     }>(`/subscription/${subscriptionId}/activate`, {
       method: "POST",
-      body: JSON.stringify({ backUrl }),
+      body: JSON.stringify({
+        backUrl,
+        ...(replacePendingCheckout === true ? { replacePendingCheckout: true } : {}),
+      }),
     });
   }
 

@@ -219,8 +219,8 @@ for (const width of [1280, 768, 390, 320]) {
     await expect(
       page.getByRole("heading", { name: "Minha assinatura", exact: true })
     ).toBeVisible();
-    await expect(page.getByText("Você está usando o Fut7Pro grátis!")).toBeVisible();
-    await expect(page.getByText("3 tentativas PIX registradas")).toBeVisible();
+    await expect(page.getByText("Período gratuito")).toBeVisible();
+    await expect(page.getByText(/tentativas PIX registradas/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Regularizar pagamento" })).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`pix-overview-${width}.png`),

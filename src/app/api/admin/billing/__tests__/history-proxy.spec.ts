@@ -68,3 +68,18 @@ it("nega sessão ausente e caminhos que não sejam consultas", async () => {
   (requireUser as jest.Mock).mockResolvedValue(null);
   expect((await GET(req, params(["overview"]))).status).toBe(401);
 });
+
+it("consulta estado da recorrência autenticada e nega outro grupo antes do provedor", async () => {
+  expect((await GET(req, params(["recurring-status"]))).status).toBe(200);
+  expect(proxyBackend).toHaveBeenCalledWith(
+    "http://fixture.invalid/billing/subscription/sub-a/recurring-status",
+    expect.objectContaining({ cache: "no-store" })
+  );
+  (proxyBackend as jest.Mock).mockClear();
+  (ensureScopedSubscription as jest.Mock).mockResolvedValue({
+    error: "Fora do escopo",
+    status: 403,
+  });
+  expect((await GET(req, params(["recurring-status"]))).status).toBe(403);
+  expect(proxyBackend).not.toHaveBeenCalled();
+});

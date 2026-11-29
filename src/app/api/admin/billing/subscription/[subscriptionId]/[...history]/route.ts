@@ -22,7 +22,7 @@ export async function GET(
     !/^[a-zA-Z0-9_-]{1,200}$/.test(subscriptionId) ||
     !(
       (history.length === 1 &&
-        ["overview", "benefits", "invoices", "events"].includes(history[0])) ||
+        ["overview", "benefits", "invoices", "events", "recurring-status"].includes(history[0])) ||
       (history.length === 2 &&
         history[0] === "invoices" &&
         /^[a-zA-Z0-9_-]{1,200}$/.test(history[1]))

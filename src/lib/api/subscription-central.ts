@@ -5,6 +5,7 @@ export interface Capabilities {
   canReconcilePayments?: boolean;
   paymentConfirmationPending?: boolean;
   canPay: boolean;
+  hasRecurringLink?: boolean;
   canUseRecurring: boolean;
   canUsePix: boolean;
   canCreateSubscription: boolean;
@@ -47,6 +48,16 @@ export interface Overview {
   access: SubscriptionAccess;
   financialStatus: FinancialStatus;
   historyAvailable: boolean;
+  financialOverview?: {
+    state:
+      | "FREE_PERIOD"
+      | "OVERDUE"
+      | "CONFIRMATION_PENDING"
+      | "PAID"
+      | "AWAITING_PAYMENT"
+      | "NO_PAYMENT_DUE"
+      | "CHECK";
+  };
   coverage?: Coverage;
   invoices?: {
     pending: number;
@@ -215,3 +226,11 @@ export async function reconcileInvoice(subscriptionId: string, invoiceId: string
     presentation: InvoicePresentation;
   };
 }
+
+export type RecurringSnapshot = {
+  state: "none" | "pending" | "authorized" | "paused" | "cancelled" | "unknown";
+  overlapRisk: boolean | null;
+  canReplacePending: boolean;
+  replacementRequired: boolean;
+  protectedUntil: string;
+};
