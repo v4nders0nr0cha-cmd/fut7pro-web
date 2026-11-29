@@ -271,6 +271,44 @@ it.each(["close-before-response", "back-after-error"])(
     expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
   }
 );
+it("atualiza operação desconhecida após falha e oferece suporte sem nova contratação", async () => {
+  let operationPending = false;
+  (centralRequest as jest.Mock).mockImplementation(async () => ({
+    tenantId: group,
+    subscriptionId: `sub-${group}`,
+    capabilities: {
+      ...caps,
+      operationPending,
+      canPay: !operationPending,
+      canUseRecurring: !operationPending,
+      canUsePix: !operationPending,
+    },
+  }));
+  (BillingAPI.activateSubscription as jest.Mock).mockImplementation(async () => {
+    operationPending = true;
+    throw new Error("provider response lost");
+  });
+  render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
+  expect(await screen.findByRole("link", { name: "Falar com o suporte" })).toHaveAttribute(
+    "href",
+    expect.stringContaining("https://wa.me/")
+  );
+  expect(
+    screen.queryByRole("button", { name: "Continuar para o Mercado Pago" })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pagar com PIX" })).not.toBeInTheDocument();
+  expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+});
 it("tentativa sem comprovação oferece suporte e não repete contratação bloqueada", async () => {
   (useSubscription as jest.Mock).mockImplementation(() => ({
     ...hook(),

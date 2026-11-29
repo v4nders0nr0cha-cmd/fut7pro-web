@@ -119,7 +119,8 @@ export default function FinancialDialogs() {
       !remoteRecurring ||
       remoteRecurring.state === "unknown");
   const requiresSupport = Boolean(
-    remoteRecurring?.requiresSupport ||
+    caps?.operationPending ||
+      remoteRecurring?.requiresSupport ||
       (remoteRecurring?.replacementRequired &&
         (!remoteRecurring.canReplacePending || !remoteRecurring.replacementToken))
   );

@@ -195,6 +195,14 @@ export default function PaymentOptions(p: Props) {
             : "Não foi possível conferir sua assinatura automática. Tente novamente antes de continuar."}
         </Notice>
       )}
+      {p.requiresSupport && (
+        <Notice>
+          Precisamos conferir sua assinatura para continuar com segurança.{" "}
+          <a href={p.supportHref} target="_blank" rel="noreferrer">
+            Falar com o suporte
+          </a>
+        </Notice>
+      )}
       {p.protectedUntil ? (
         <p className={s.small}>
           Seu acesso{p.freeAccess ? " gratuito" : ""} está garantido até {date(p.protectedUntil)}.

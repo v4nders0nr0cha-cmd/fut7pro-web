@@ -99,6 +99,7 @@ function useCentralState() {
       notifyBillingChanged({ tenantId: tenant, slug: slug || "" });
       return current() ? result : undefined;
     } catch (error) {
+      notifyBillingChanged({ tenantId: tenant, slug: slug || "" });
       if (current())
         setFeedback({
           scope,
