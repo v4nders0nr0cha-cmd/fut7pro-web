@@ -839,7 +839,7 @@ it.each(["OVERDUE", "CONFIRMATION_PENDING", "CHECK"])(
       subscriptionStatus: { access: officialAccess },
     }));
     (historyRequest as jest.Mock).mockResolvedValue({
-      subscription: { id: "sub-a", status: "past_due" },
+      subscription: { id: "sub-a", tenantId: "a", status: "past_due" },
       financialOverview: { state },
       activeAccessBenefit: { days: 90, reasonCategory: "COMMERCIAL_COURTESY" },
       access: officialAccess,

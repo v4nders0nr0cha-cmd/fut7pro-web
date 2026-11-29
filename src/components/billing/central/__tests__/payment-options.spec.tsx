@@ -97,23 +97,19 @@ it.each([
   expect(details).not.toHaveAttribute("open");
 });
 it.each([
-  ["authorized", "Você já tem uma assinatura automática."],
-  ["pending", "Há uma assinatura vinculada ao Mercado Pago."],
-  [undefined, "Há uma assinatura vinculada ao Mercado Pago."],
+  ["authorized", "Você já tem uma assinatura automática autorizada."],
 ] as const)("avisa sobre vínculo existente %s junto à ação PIX", (recurringStatus, message) => {
   const p = props();
   render(<PaymentOptions {...p} existingRecurring recurringStatus={recurringStatus} />);
   expect(screen.getByText(new RegExp(message))).toBeVisible();
   expect(screen.getByRole("button", { name: "Pagar com PIX" })).toHaveAccessibleDescription(
-    recurringStatus === "authorized"
-      ? "Você já tem uma assinatura automática. Pagar com PIX não cancela essa assinatura."
-      : "Há uma assinatura vinculada ao Mercado Pago. Confira a situação antes de pagar com PIX. O PIX não cancela essa assinatura."
+    "Você já tem uma assinatura automática autorizada. Pagar com PIX não cancela essa assinatura."
   );
   fireEvent.click(screen.getByRole("button", { name: "Pagar com PIX" }));
   expect(p.payPix).toHaveBeenCalledTimes(1);
   expect(p.payCard).not.toHaveBeenCalled();
 });
-it.each(["cancelled", "canceled", "paused"])(
+it.each(["pending", "cancelled", "canceled", "paused", undefined])(
   "não anuncia assinatura %s como automática ativa",
   (recurringStatus) => {
     render(<PaymentOptions {...props()} existingRecurring recurringStatus={recurringStatus} />);

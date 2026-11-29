@@ -72,7 +72,7 @@ it("nega sessão ausente e caminhos que não sejam consultas", async () => {
 it("consulta estado da recorrência autenticada e nega outro grupo antes do provedor", async () => {
   expect((await GET(req, params(["recurring-status"]))).status).toBe(200);
   expect(proxyBackend).toHaveBeenCalledWith(
-    "http://fixture.invalid/billing/subscription/sub-a/recurring-status",
+    "http://fixture.invalid/billing/subscription/sub-a/recurring-status?limit=10&status=confirmed",
     expect.objectContaining({ cache: "no-store" })
   );
   (proxyBackend as jest.Mock).mockClear();
