@@ -302,7 +302,7 @@ export class BillingAPI {
   static async activateSubscription(
     subscriptionId: string,
     backUrl: string,
-    replacePendingCheckout?: boolean
+    checkoutAuthorization?: { automatic: true; replacementToken?: string }
   ): Promise<{
     checkoutUrl?: string;
     pricing?: ChargePricing;
@@ -318,7 +318,7 @@ export class BillingAPI {
       method: "POST",
       body: JSON.stringify({
         backUrl,
-        ...(replacePendingCheckout === true ? { replacePendingCheckout: true } : {}),
+        ...(checkoutAuthorization ? { checkoutAuthorization } : {}),
       }),
     });
   }

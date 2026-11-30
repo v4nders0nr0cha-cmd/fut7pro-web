@@ -136,20 +136,18 @@ it("exige autorização depois da opção Mercado Pago e informa a confirmação
   const p = { ...props(), cardSelected: true };
   const view = render(<PaymentOptions {...p} />);
   expect(screen.getByText(/conferir o meio de pagamento, o valor/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pagar com PIX" })).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox")).toHaveFocus();
-  expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toHaveAttribute(
-    "aria-expanded",
-    "true"
-  );
-  expect(screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Ver formas de pagamento" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continuar para o Mercado Pago" })).toBeDisabled();
   view.rerender(<PaymentOptions {...p} accepted />);
-  fireEvent.click(screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
   expect(p.payCard).toHaveBeenCalledTimes(1);
 });
 it("bloqueia os dois meios durante atualização após cupom", () => {
   render(<PaymentOptions {...props()} quotePending cardSelected accepted />);
-  expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Confirmar e ir ao Mercado Pago" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /Pagar com PIX/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continuar para o Mercado Pago" })).toBeDisabled();
 });
 it("não inventa preços quando o resumo financeiro está indisponível", () => {
   render(<PaymentOptions {...props()} pricing={undefined} />);
@@ -187,7 +185,7 @@ it("explica a condição recorrente na assinatura automática e no PIX sem prome
     />
   );
   expect(screen.getAllByText("Condição recorrente considerada neste valor.")).toHaveLength(2);
-  expect(screen.getByText(/Teste gratuito registrado até/)).toBeInTheDocument();
+  expect(screen.getByText(/Seu acesso gratuito está garantido até/)).toBeInTheDocument();
   expect(screen.getByText("CREATOR")).toBeInTheDocument();
   expect(screen.queryByText(/Desconto somente nesta cobrança/)).not.toBeInTheDocument();
 });

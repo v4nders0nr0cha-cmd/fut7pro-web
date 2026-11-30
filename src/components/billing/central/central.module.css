@@ -112,7 +112,8 @@
   font-size: 16px;
   line-height: 1.4;
 }
-.paymentOption h3 span {
+.paymentOption h3 span,
+.paymentConsent h3 span {
   display: block;
   color: #b9c2ce;
   font-size: 12px;

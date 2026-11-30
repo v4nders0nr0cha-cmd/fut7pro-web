@@ -109,6 +109,8 @@ export default function FinancialDialogs() {
         canReplacePending: false,
         replacementRequired: false,
         protectedUntil: undefined,
+        replacementToken: undefined,
+        requiresSupport: false,
       };
   const recurringUnknown =
     hasRecurring &&
@@ -116,20 +118,39 @@ export default function FinancialDialogs() {
       Boolean(recurringQuery.error) ||
       !remoteRecurring ||
       remoteRecurring.state === "unknown");
+  const requiresSupport = Boolean(
+    caps?.operationPending ||
+      remoteRecurring?.requiresSupport ||
+      (remoteRecurring?.replacementRequired &&
+        (!remoteRecurring.canReplacePending || !remoteRecurring.replacementToken))
+  );
+  const officialAccess =
+    c.subscriptionStatus?.access ?? c.subscription?.access ?? c.overview.data?.access;
+  const freeUntil =
+    officialAccess?.canAccess &&
+    (officialAccess.source === "TRIAL" || officialAccess.compensationActive)
+      ? officialAccess.effectiveAccessUntil
+      : undefined;
   const [paymentAction, setPaymentAction] = useState<"recurring" | "pix" | "coupon" | null>(null);
   const [lastPaymentAction, setLastPaymentAction] = useState<"recurring" | "pix" | "coupon" | null>(
     null
   );
   useEffect(() => {
     setAccepted(false);
-  }, [remoteRecurring?.state, remoteRecurring?.replacementRequired]);
+  }, [
+    remoteRecurring?.state,
+    remoteRecurring?.replacementRequired,
+    remoteRecurring?.replacementToken,
+  ]);
   const enabled = c.ready && !c.busy;
 
   const label =
     dialog?.type === "payment"
       ? pix
         ? "PIX da assinatura"
-        : "Escolha como deseja pagar"
+        : cardSelected
+          ? "Confirme sua assinatura automática"
+          : "Escolha como deseja pagar"
       : dialog?.type === "cancel"
         ? "Cancelar assinatura"
         : dialog?.type === "coupon"
@@ -148,19 +169,23 @@ export default function FinancialDialogs() {
       !caps?.canUseRecurring ||
       !cardSelected ||
       !accepted ||
+      requiresSupport ||
       !c.subscription
     )
       return;
     setPaymentAction("recurring");
     setLastPaymentAction("recurring");
     const result = await c.runAction(async () => {
-      const args: [string, string, boolean?] = [
+      const reply = await BillingAPI.activateSubscription(
         c.subscription!.id,
         `${window.location.origin}/admin/assinatura?retorno=pagamento`,
-      ];
-      if (remoteRecurring?.replacementRequired && remoteRecurring.canReplacePending)
-        args.push(true);
-      const reply = await BillingAPI.activateSubscription(...args);
+        {
+          automatic: true,
+          ...(remoteRecurring?.replacementToken
+            ? { replacementToken: remoteRecurring.replacementToken }
+            : {}),
+        }
+      );
 
       if (
         !reply.pricing ||
@@ -168,7 +193,7 @@ export default function FinancialDialogs() {
         reply.pricing.recurringAmountCents !== pricing.recurringAmountCents
       ) {
         throw new BillingApiError(
-          "As condições do checkout mudaram. Atualize os valores antes de continuar no Mercado Pago.",
+          "As condições da assinatura mudaram. Atualize os valores antes de continuar.",
           409,
           null
         );
@@ -176,7 +201,7 @@ export default function FinancialDialogs() {
       const url = paymentHref(reply.checkoutUrl);
       if (!url)
         throw new BillingApiError(
-          "O checkout não pôde ser confirmado. Atualize a assinatura antes de continuar.",
+          "Não foi possível abrir o pagamento. Atualize a assinatura e tente novamente.",
           409,
           null
         );
@@ -436,6 +461,17 @@ export default function FinancialDialogs() {
               </>
             ) : dialog?.type === "payment" ? (
               <PaymentOptions
+                freeAccess={Boolean(freeUntil)}
+                requiresSupport={requiresSupport}
+                supportHref={buildFut7ProOfficialWhatsAppUrl(
+                  "Preciso de ajuda para concluir minha assinatura do Fut7Pro."
+                )}
+                backToChoices={() => {
+                  c.clearInteraction();
+                  setAccepted(false);
+                  setCardSelected(false);
+                  setLastPaymentAction(null);
+                }}
                 trialEnd={
                   c.subscription?.status === "trialing" ? c.subscription.trialEnd : undefined
                 }
@@ -452,10 +488,11 @@ export default function FinancialDialogs() {
                 errorAction={lastPaymentAction}
                 paymentAction={paymentAction}
                 protectedUntil={
-                  remoteRecurring?.protectedUntil &&
+                  freeUntil ||
+                  (remoteRecurring?.protectedUntil &&
                   Date.parse(remoteRecurring.protectedUntil) > Date.now()
                     ? remoteRecurring.protectedUntil
-                    : undefined
+                    : undefined)
                 }
                 label={
                   c.plans.find((item) => item.key === c.subscription?.planKey)?.label ||
@@ -471,7 +508,11 @@ export default function FinancialDialogs() {
                 pix={caps?.canUsePix === true}
                 canApplyCoupon={caps?.canApplyCoupon === true}
                 cardSelected={cardSelected}
-                selectCard={() => setCardSelected(true)}
+                selectCard={() => {
+                  c.clearInteraction();
+                  setAccepted(false);
+                  setCardSelected(true);
+                }}
                 accepted={accepted}
                 accept={setAccepted}
                 payCard={() => void recurring()}
