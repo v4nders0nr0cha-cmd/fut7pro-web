@@ -46,7 +46,9 @@ function useCentralState() {
     success: string | null;
   }>({ scope, error: null, success: null });
   const capabilities = useCentralResource(
-    rachaId ? `${scope}:capabilities:${subscription.subscription?.id || "none"}` : null,
+    rachaId && subscription.subscriptionResolved
+      ? `${scope}:capabilities:${subscription.subscription?.id || "none"}`
+      : null,
     async (signal) => {
       const data = await centralRequest<CapabilityResponse>("capabilities", signal);
       if (data.tenantId !== rachaId) throw new Error("Escopo inválido");

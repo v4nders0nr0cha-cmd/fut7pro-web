@@ -10,6 +10,11 @@ import s from "./central.module.css";
 type Props = {
   label: string;
   recurringUnknown?: boolean;
+  operationPending?: boolean;
+  verifyOperation?: () => void;
+  operationLoading?: boolean;
+  operationFailed?: boolean;
+  scheduledStartDate?: string;
   recurringLoading?: boolean;
   retryRecurring?: () => void;
   replacePending?: boolean;
@@ -60,7 +65,7 @@ export default function PaymentOptions(p: Props) {
     if (p.cardSelected) consent.current?.focus();
     else if (wasSelected.current) choice.current?.focus();
     wasSelected.current = p.cardSelected;
-  }, [p.cardSelected]);
+  }, [p.cardSelected, p.recurring, recurringLocked, p.operationPending]);
   const period = p.interval === "year" ? "ano" : p.interval === "month" ? "mês" : "período";
   const pixDescription =
     p.interval === "month" || p.interval === "year"
@@ -71,8 +76,29 @@ export default function PaymentOptions(p: Props) {
       ? "Você já tem uma assinatura automática autorizada. Pagar com PIX não cancela essa assinatura."
       : null;
   const price = p.pricing;
-  const available = p.enabled && !p.quotePending && !p.recurringUnknown && Boolean(price);
+  const available = p.enabled && !p.quotePending && !p.operationPending && Boolean(price);
+  const recurringAvailable = available && !p.recurringUnknown && !p.requiresSupport;
+  const supportNeeded = p.requiresSupport && !p.operationPending;
+  const retryRecurring = p.recurringUnknown && !supportNeeded && !p.operationPending;
   const accessUntil = p.protectedUntil || p.trialEnd;
+  const pendingNotice = p.operationPending && (
+    <Notice>
+      {p.operationFailed
+        ? "Não foi possível atualizar a conferência. Vamos tentar novamente."
+        : "Estamos conferindo sua assinatura..."}
+      <div>
+        <button
+          type="button"
+          className={s.textButton}
+          onClick={p.verifyOperation}
+          disabled={p.operationLoading}
+          aria-busy={p.operationLoading}
+        >
+          Verificar novamente
+        </button>
+      </div>
+    </Notice>
+  );
   if (p.cardSelected && p.recurring && !recurringLocked)
     return (
       <div className={s.paymentFlow}>
@@ -110,12 +136,17 @@ export default function PaymentOptions(p: Props) {
                 : `Valor por ${period}.`}
             </p>
           )}
-          {accessUntil && (
+          {p.freeAccess && p.scheduledStartDate ? (
+            <p className={s.small}>
+              Você pode contratar agora sem perder seus dias grátis. A primeira cobrança está
+              agendada para {date(p.scheduledStartDate)}, após o término do período gratuito.
+            </p>
+          ) : accessUntil ? (
             <p className={s.small}>
               Seu acesso{p.freeAccess || p.trialEnd ? " gratuito" : ""} está garantido até{" "}
               {date(accessUntil)}.
             </p>
-          )}
+          ) : null}
           {p.couponCode && (
             <p className={s.small}>
               Cupom aplicado: <strong>{p.couponCode}</strong>
@@ -131,7 +162,7 @@ export default function PaymentOptions(p: Props) {
               type="checkbox"
               checked={p.accepted}
               onChange={(event) => p.accept(event.target.checked)}
-              disabled={!available || p.requiresSupport}
+              disabled={!recurringAvailable}
             />
             <span>
               Autorizo a cobrança automática da assinatura.
@@ -144,20 +175,21 @@ export default function PaymentOptions(p: Props) {
               <Notice error>{p.actionError}</Notice>
             </div>
           )}
-          {p.requiresSupport && (
+          {supportNeeded && (
             <Notice>
               Precisamos conferir sua assinatura para continuar com segurança. Fale com o suporte
               para concluir a contratação.
             </Notice>
           )}
-          {p.recurringUnknown && (
+          {pendingNotice}
+          {retryRecurring && (
             <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
               {p.recurringLoading
                 ? "Conferindo sua assinatura..."
                 : "Não foi possível conferir sua assinatura. Tente novamente em instantes."}
             </Notice>
           )}
-          {p.requiresSupport && (
+          {supportNeeded && (
             <a className={s.secondary} href={p.supportHref} target="_blank" rel="noreferrer">
               Falar com o suporte
             </a>
@@ -165,7 +197,7 @@ export default function PaymentOptions(p: Props) {
           <button
             className={s.button}
             type="button"
-            disabled={!available || !p.accepted || p.requiresSupport}
+            disabled={!recurringAvailable || !p.accepted}
             aria-busy={p.paymentAction === "recurring"}
             onClick={p.payCard}
           >
@@ -188,14 +220,15 @@ export default function PaymentOptions(p: Props) {
           <strong>{p.label}</strong>
         </div>
       </div>
-      {p.recurringUnknown && (
+      {pendingNotice}
+      {retryRecurring && (
         <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
           {p.recurringLoading
             ? "Conferindo sua assinatura automática..."
             : "Não foi possível conferir sua assinatura automática. Tente novamente antes de continuar."}
         </Notice>
       )}
-      {p.requiresSupport && (
+      {supportNeeded && (
         <Notice>
           Precisamos conferir sua assinatura para continuar com segurança.{" "}
           <a href={p.supportHref} target="_blank" rel="noreferrer">
@@ -294,7 +327,7 @@ export default function PaymentOptions(p: Props) {
             <button
               className={s.button}
               type="button"
-              disabled={!available || recurringLocked}
+              disabled={!available || p.recurringUnknown || recurringLocked}
               aria-expanded={p.cardSelected}
               aria-controls="central-card-consent"
               ref={choice}
@@ -319,6 +352,12 @@ export default function PaymentOptions(p: Props) {
               PIX <span>Pagamento manual</span>
             </h3>
             <p>{pixDescription}</p>
+            {p.freeAccess && accessUntil && (
+              <p className={s.small}>
+                Se pagar agora, seus dias grátis serão preservados. O período pago começa após o
+                acesso gratuito, em {date(accessUntil)}.
+              </p>
+            )}
             <strong className={s.paymentPrice}>
               {price ? money(price.totalCents) : "Consultando valor"}
               <small> / {period}</small>

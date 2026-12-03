@@ -189,3 +189,46 @@ it("explica a condição recorrente na assinatura automática e no PIX sem prome
   expect(screen.getByText("CREATOR")).toBeInTheDocument();
   expect(screen.queryByText(/Desconto somente nesta cobrança/)).not.toBeInTheDocument();
 });
+
+it.each([false, true])(
+  "falha de recorrência não bloqueia PIX; suporte prevalece sobre nova tentativa %s",
+  (requiresSupport) => {
+    const p = props();
+    render(
+      <PaymentOptions
+        {...p}
+        recurringUnknown
+        retryRecurring={jest.fn()}
+        requiresSupport={requiresSupport}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Tentar novamente" }) !== null).toBe(
+      !requiresSupport
+    );
+    expect(screen.queryByText(/Falar com o suporte/) !== null).toBe(requiresSupport);
+  }
+);
+it("operação financeira pendente impede as duas modalidades sem avisos contraditórios", () => {
+  render(<PaymentOptions {...props()} operationPending recurringUnknown requiresSupport />);
+  expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toBeDisabled();
+  expect(screen.getByText(/Estamos conferindo sua assinatura/)).toBeInTheDocument();
+  expect(screen.queryByText(/Falar com o suporte/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).not.toBeInTheDocument();
+});
+it("promete a primeira data apenas com agendamento conferido no provedor", () => {
+  const p = {
+    ...props(),
+    cardSelected: true,
+    freeAccess: true,
+    protectedUntil: "2098-12-15T10:41:18.001Z",
+  };
+  const view = render(<PaymentOptions {...p} />);
+  expect(screen.queryByText(/primeira cobrança está/)).not.toBeInTheDocument();
+  view.rerender(<PaymentOptions {...p} scheduledStartDate="2098-12-15T10:41:18.000Z" />);
+  expect(screen.getByText(/contratar agora sem perder seus dias grátis/)).toBeInTheDocument();
+  expect(screen.getByText(/primeira cobrança está/)).toHaveTextContent(/15/);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+});

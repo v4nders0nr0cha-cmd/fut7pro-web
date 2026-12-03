@@ -228,6 +228,7 @@ export async function reconcileInvoice(subscriptionId: string, invoiceId: string
 }
 
 export type RecurringSnapshot = {
+  scheduledStartDate?: string;
   state: "none" | "pending" | "authorized" | "paused" | "cancelled" | "unknown";
   overlapRisk: boolean | null;
   canReplacePending: boolean;
