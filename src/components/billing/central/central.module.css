@@ -67,40 +67,36 @@
   object-fit: contain;
   flex-shrink: 0;
 }
-.paymentHelp summary {
+.paymentHelpButton {
   display: flex;
   align-items: center;
   gap: 6px;
   width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
   cursor: pointer;
   color: #b9c2ce;
   font-size: 12px;
   line-height: 1.6;
   padding: 4px 0;
+  text-align: left;
 }
-.paymentHelp summary > svg {
+.paymentHelpButton svg {
   flex-shrink: 0;
 }
-.paymentHelp > div {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  margin-top: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.paymentHelpButton:hover {
+  color: #f1d16b;
 }
-.paymentHelp h3,
-.paymentHelp p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
+.paymentHelpButton:active {
+  color: #fde047;
 }
-.paymentHelp h3 {
-  font-weight: 600;
+.paymentHelpButton:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 3px;
+  border-radius: 4px;
 }
-.paymentHelp p {
-  color: #b9c2ce;
-  margin-top: 4px;
+.paymentHelpButton[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
 }
 .paymentOption:only-child {
   grid-column: 1 / -1;

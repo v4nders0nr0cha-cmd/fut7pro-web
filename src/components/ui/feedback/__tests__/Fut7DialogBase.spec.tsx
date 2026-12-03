@@ -1,6 +1,47 @@
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import Fut7DialogBase from "../Fut7DialogBase";
+import Fut7DialogBase, { DialogHelpToggle } from "../Fut7DialogBase";
+
+it("compartilha estado, mantém um único painel e reinicia ao fechar ou trocar contexto", () => {
+  const help = { title: "Formas de pagamento", content: <p>Explicação única</p> };
+  const props = {
+    open: true,
+    title: "Pagamento",
+    help,
+    helpKey: "grupo-a:payment",
+    onClose: jest.fn(),
+  };
+  const view = render(
+    <Fut7DialogBase {...props}>
+      <DialogHelpToggle>Qual a diferença?</DialogHelpToggle>
+    </Fut7DialogBase>
+  );
+  const top = screen.getByRole("button", { name: "Ajuda: Formas de pagamento" });
+  const lower = screen.getByRole("button", { name: "Qual a diferença?" });
+  expect(top).toHaveAttribute("aria-expanded", "false");
+  expect(top).toHaveAttribute("aria-controls", lower.getAttribute("aria-controls"));
+  fireEvent.click(lower);
+  expect(top).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getAllByText("Explicação única")).toHaveLength(1);
+  expect(screen.getByRole("heading", { name: "Formas de pagamento" })).toHaveFocus();
+  fireEvent.click(top);
+  expect(lower).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(top);
+  view.rerender(<Fut7DialogBase {...props} helpKey="grupo-b:payment" />);
+  expect(screen.getByRole("button", { name: "Ajuda: Formas de pagamento" })).toHaveAttribute(
+    "aria-expanded",
+    "false"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Ajuda: Formas de pagamento" }));
+  view.rerender(<Fut7DialogBase {...props} open={false} />);
+  view.rerender(<Fut7DialogBase {...props} />);
+  expect(screen.getByRole("button", { name: "Ajuda: Formas de pagamento" })).toHaveAttribute(
+    "aria-expanded",
+    "false"
+  );
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(props.onClose).toHaveBeenCalledTimes(1);
+});
 
 describe("Fut7DialogBase", () => {
   it.each([false, true])(

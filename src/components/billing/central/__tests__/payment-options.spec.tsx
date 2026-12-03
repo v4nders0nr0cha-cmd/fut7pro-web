@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import PaymentOptions from "../PaymentOptions";
+import Fut7DialogBase from "@/components/ui/feedback/Fut7DialogBase";
+import { billingDialogHelp } from "../dialog-help";
 import { paymentActionLabel } from "../payment-presentation";
 
 const props = () => ({
@@ -75,27 +77,41 @@ it("usa a imagem fornecida sem substituir o QR Code do PIX", () => {
   ).toBeInTheDocument();
 });
 it.each([
-  ["month", "um mês de cada vez. No mês seguinte", "uma vez por mês"],
-  ["year", "um ano de cada vez. No ano seguinte", "uma vez por ano"],
-  ["quarter", "um período de cada vez. Para renovar", "um período do seu plano"],
-  [undefined, "um período de cada vez. Para renovar", "um período do seu plano"],
-] as const)("explica o PIX conforme a periodicidade oficial %s", (interval, description, help) => {
-  render(<PaymentOptions {...props()} interval={interval} />);
-  expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
-  expect(screen.queryByText("Este PIX paga um período da assinatura.")).not.toBeInTheDocument();
-  const summary = screen.getByText("Qual a diferença entre as opções?");
-  expect(summary).toHaveAttribute("tabindex", "0");
-  const details = summary.closest("details")!;
-  expect(details).not.toHaveAttribute("open");
-  expect(screen.getByText(new RegExp(help))).not.toBeVisible();
-  fireEvent.click(summary);
-  expect(details).toHaveAttribute("open");
-  expect(screen.getByText(new RegExp(help))).toBeVisible();
-  expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
-  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  fireEvent.click(summary);
-  expect(details).not.toHaveAttribute("open");
-});
+  ["month", "um mês de cada vez. No mês seguinte", "a cada mês"],
+  ["year", "um ano de cada vez. No ano seguinte", "a cada ano"],
+  ["quarter", "um período de cada vez. Para renovar", "a cada renovação do plano"],
+  [undefined, "um período de cada vez. Para renovar", "a cada renovação do plano"],
+] as const)(
+  "explica o PIX conforme a periodicidade oficial %s",
+  (interval, description, renewal) => {
+    render(
+      <Fut7DialogBase
+        open
+        title="Pagamento"
+        onClose={jest.fn()}
+        help={billingDialogHelp({ kind: "payment", recurring: true, manual: true, interval })}
+      >
+        <PaymentOptions {...props()} interval={interval} />
+      </Fut7DialogBase>
+    );
+    expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
+    const lower = screen.getByRole("button", { name: "Qual a diferença entre as opções?" });
+    const upper = screen.getByRole("button", { name: "Ajuda: Entenda as formas de pagamento" });
+    expect(lower).toHaveAttribute("aria-controls", upper.getAttribute("aria-controls"));
+    expect(lower).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(lower);
+    expect(upper).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("region", { name: "Entenda as formas de pagamento" })
+    ).toHaveTextContent(renewal);
+    expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
+    fireEvent.click(upper);
+    expect(lower).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("region", { name: "Entenda as formas de pagamento" })
+    ).not.toBeInTheDocument();
+  }
+);
 it.each([["authorized", "Você já tem uma assinatura automática autorizada."]] as const)(
   "avisa sobre vínculo existente %s junto à ação PIX",
   (recurringStatus, message) => {

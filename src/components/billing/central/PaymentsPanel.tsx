@@ -1,4 +1,5 @@
 "use client";
+import { invoiceDialogHelp } from "./dialog-help";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ReceiptText } from "lucide-react";
@@ -95,6 +96,8 @@ function InvoiceDetails({ invoiceId, close }: { invoiceId: string | null; close:
   return (
     <Fut7DialogBase
       open={Boolean(invoiceId && permitted)}
+      help={invoiceDialogHelp}
+      helpKey={`${c.scope}:${invoiceId || "invoice"}`}
       title="Detalhes da cobrança"
       eyebrow="Pagamentos Fut7Pro"
       onClose={close}

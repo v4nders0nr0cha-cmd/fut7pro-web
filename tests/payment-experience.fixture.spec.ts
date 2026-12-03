@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import { installGuide, login } from "./fixtures/guide-continuity";
 import { openSubscriptionCentral } from "./fixtures/subscription-central";
 
+test.use({ hasTouch: true });
+
 const before = process.env.PAYMENT_CAPTURE_BASELINE === "1";
 const scenarios = (["month", "year"] as const).flatMap((interval) =>
-  [1280, 768, 390, 320].map((width) => ({ interval, width }))
+  [1280, 1366, 768, 423, 390, 320].map((width) => ({ interval, width }))
 );
 for (const { interval, width } of scenarios) {
   const baseCents = interval === "month" ? 15000 : 150000;
@@ -12,7 +14,9 @@ for (const { interval, width } of scenarios) {
   const planLabel = interval === "month" ? "Essencial Mensal" : "Essencial Anual";
   test(`escolha de pagamento, cupom e foco ${interval} ${width}px`, async ({ page }, info) => {
     test.setTimeout(180000);
-    await page.setViewportSize({ width, height: 900 });
+    const height = width === 423 ? 520 : width === 1366 ? 560 : 900;
+    await page.setViewportSize({ width, height });
+    if (width === 423) await page.emulateMedia({ reducedMotion: "reduce" });
     const guide = await installGuide(page);
     Object.assign(guide.state, {
       dashboardInviteDismissedAt: "2026-11-21T12:00:00Z",
@@ -207,7 +211,7 @@ for (const { interval, width } of scenarios) {
       const rect = await dialog.boundingBox();
       expect(rect).not.toBeNull();
       expect(rect!.y).toBeGreaterThanOrEqual(0);
-      expect(rect!.y + rect!.height).toBeLessThanOrEqual(901);
+      expect(rect!.y + rect!.height).toBeLessThanOrEqual(height + 1);
       expect(rect!.x).toBeGreaterThanOrEqual(0);
       expect(rect!.x + rect!.width).toBeLessThanOrEqual(width + 1);
     }
@@ -264,23 +268,44 @@ for (const { interval, width } of scenarios) {
       )
     ).toBeVisible();
     await expect(dialog.getByText(/Você já tem uma assinatura automática/)).toHaveCount(0);
-    const help = dialog
-      .locator("details")
-      .filter({ has: page.locator("summary", { hasText: "Qual a diferença entre as opções?" }) });
-    await expect(help).not.toHaveAttribute("open", "");
-    const helpToggle = help.locator("summary");
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (error) => consoleErrors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+    const lowerHelp = dialog.getByRole("button", { name: "Qual a diferença entre as opções?" });
+    const topHelp = dialog.getByRole("button", { name: "Ajuda: Entenda as formas de pagamento" });
+    const helpPanel = dialog.getByRole("region", { name: "Entenda as formas de pagamento" });
+    await expect(topHelp).toHaveAttribute("aria-expanded", "false");
+    expect(await lowerHelp.getAttribute("aria-controls")).toBe(
+      await topHelp.getAttribute("aria-controls")
+    );
+    const backgroundScroll = await page.evaluate(() => scrollY);
     await dialog.getByRole("button", { name: "Pagar com PIX" }).focus();
     await page.keyboard.press("Tab");
-    await expect(helpToggle).toBeFocused();
+    await expect(lowerHelp).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(help).toHaveAttribute("open", "");
+    await expect(topHelp).toHaveAttribute("aria-expanded", "true");
+    await expect(helpPanel).toHaveCount(1);
+    if (width === 423)
+      expect(await helpPanel.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
+    await expect(helpPanel).toContainText(interval === "month" ? "a cada mês" : "a cada ano");
     await expect(
-      help.getByText(interval === "month" ? /uma vez por mês/ : /uma vez por ano/)
-    ).toBeVisible();
-    await help.scrollIntoViewIfNeeded();
+      helpPanel.getByRole("heading", { name: "Entenda as formas de pagamento" })
+    ).toBeInViewport();
+    await expect(helpPanel.getByText("Dias gratuitos", { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`after-help-${width}.png`), fullPage: false });
-    await page.keyboard.press("Enter");
-    await expect(help).not.toHaveAttribute("open", "");
+    await topHelp.focus();
+    await page.keyboard.press("Space");
+    await expect(lowerHelp).toHaveAttribute("aria-expanded", "false");
+    if (width <= 423) await topHelp.tap();
+    else await topHelp.click();
+    await expect(helpPanel).toBeVisible();
+    await topHelp.click();
+    await expect(helpPanel).not.toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(backgroundScroll);
+    expect(consoleErrors).toEqual([]);
+    await topHelp.focus();
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("button", { name: "Fechar modal" })).toBeFocused();
     expect(pixPosts + cardPosts + applyPosts).toBe(0);
@@ -414,6 +439,11 @@ for (const { interval, width } of scenarios) {
       path: info.outputPath(`pending-operation-${width}.png`),
       fullPage: false,
     });
+    const pendingHelp = dialog.getByRole("button", {
+      name: "Ajuda: Sobre a conferência da assinatura",
+    });
+    await pendingHelp.click();
+    await expect(pendingHelp).toHaveAttribute("aria-expanded", "true");
     operationPending = false;
     leaveOperationPending = false;
     // A janela permanece aberta; somente o backend simulado muda de estado.
@@ -422,10 +452,30 @@ for (const { interval, width } of scenarios) {
     });
     await expect(dialog.getByRole("checkbox")).toBeEnabled();
     await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    const continuedHelp = dialog.getByRole("button", {
+      name: "Ajuda: Sobre a assinatura automática",
+    });
+    await expect(continuedHelp).toHaveAttribute("aria-expanded", "true");
+    await continuedHelp.click();
     await dialog.getByRole("button", { name: "Voltar às opções de pagamento" }).click();
     await expect(dialog.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
     expect(cardPosts).toBe(3);
     await page.keyboard.press("Escape");
+    access.canAccess = false;
+    access.source = "SUBSCRIPTION";
+    await page.getByRole("button", { name: "Atualizar", exact: true }).click();
+    await page.getByRole("button", { name: "Regularizar pagamento", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Ajuda: Entenda as formas de pagamento" }).click();
+    await expect(
+      dialog
+        .getByRole("region", { name: "Entenda as formas de pagamento" })
+        .getByText("Dias gratuitos", { exact: true })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    access.canAccess = true;
+    access.source = "TRIAL";
+    await page.getByRole("button", { name: "Atualizar", exact: true }).click();
     // O destino oficial é interceptado nesta fixture: nenhuma consulta ou operação real.
     await page.route(checkoutUrl, (route) =>
       route.fulfill({

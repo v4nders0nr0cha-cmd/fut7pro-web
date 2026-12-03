@@ -16,6 +16,7 @@ import { Notice } from "./Common";
 import useCentralResource from "./useCentralResource";
 import { historyRequest, type RecurringSnapshot } from "@/lib/api/subscription-central";
 import PaymentOptions from "./PaymentOptions";
+import { billingDialogHelp } from "./dialog-help";
 import usePendingOperationRefresh from "./usePendingOperationRefresh";
 import { formatBillingPlanLabel } from "@/utils/billing-plan-label";
 import s from "./central.module.css";
@@ -365,6 +366,23 @@ export default function FinancialDialogs() {
           open={Boolean(dialog)}
           title={label}
           eyebrow="Assinatura Fut7Pro"
+          helpKey={`${c.scope}:${dialog?.type}:${pix ? "pix" : cardSelected ? "automatic" : "choices"}`}
+          help={billingDialogHelp({
+            kind: dialog?.type,
+            pix: Boolean(pix),
+            upfront: Boolean(pix?.recurringUrl),
+            pixExpired,
+            automatic:
+              cardSelected &&
+              !pix &&
+              caps?.canUseRecurring === true &&
+              !["authorized", "paused"].includes(remoteRecurring?.state || ""),
+            pending: operationPending,
+            recurring: caps?.canUseRecurring === true,
+            manual: caps?.canUsePix === true,
+            interval: c.subscription?.interval ?? plan?.interval,
+            freeUntil,
+          })}
           bodyClassName={dialog?.type === "payment" ? s.paymentScroll : undefined}
           tone={dialog?.type === "cancel" ? "destructive" : "default"}
           onClose={c.closeDialog}
