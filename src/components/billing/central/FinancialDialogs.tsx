@@ -16,6 +16,7 @@ import { Notice } from "./Common";
 import useCentralResource from "./useCentralResource";
 import { historyRequest, type RecurringSnapshot } from "@/lib/api/subscription-central";
 import PaymentOptions from "./PaymentOptions";
+import usePendingOperationRefresh from "./usePendingOperationRefresh";
 import { formatBillingPlanLabel } from "@/utils/billing-plan-label";
 import s from "./central.module.css";
 
@@ -102,6 +103,20 @@ export default function FinancialDialogs() {
       historyRequest<RecurringSnapshot>(c.subscription!.id, "recurring-status", {}, signal),
     c.revision
   );
+  const operationRefresh = usePendingOperationRefresh({
+    scope:
+      dialog?.type === "payment" && c.subscription?.id ? `${c.scope}:${c.subscription.id}` : null,
+    pending: caps?.operationPending === true,
+    loading: c.capabilities.loading || c.subscriptionLoading,
+    revalidate: c.capabilities.revalidate,
+    completed: async () => {
+      c.clearInteraction();
+      setAccepted(false);
+      setLastPaymentAction(null);
+      await c.refresh();
+    },
+  });
+  const operationPending = operationRefresh.pending;
   const remoteRecurring = hasRecurring
     ? recurringQuery.data
     : {
@@ -121,7 +136,7 @@ export default function FinancialDialogs() {
       remoteRecurring.state === "unknown");
   // Não apresentar uma restrição antiga como diagnóstico atual durante uma nova consulta.
   const requiresSupport = Boolean(
-    !caps?.operationPending &&
+    !operationPending &&
       !recurringQuery.loading &&
       !recurringQuery.error &&
       (remoteRecurring?.requiresSupport ||
@@ -146,7 +161,7 @@ export default function FinancialDialogs() {
     remoteRecurring?.replacementRequired,
     remoteRecurring?.replacementToken,
   ]);
-  const enabled = c.ready && !c.busy && !caps?.operationPending;
+  const enabled = c.ready && !c.busy && !operationPending;
 
   const label =
     dialog?.type === "payment"
@@ -475,7 +490,10 @@ export default function FinancialDialogs() {
                 existingRecurring={hasRecurring}
                 recurringStatus={remoteRecurring?.state}
                 recurringUnknown={recurringUnknown}
-                operationPending={caps?.operationPending === true}
+                operationPending={operationPending}
+                verifyOperation={operationRefresh.verify}
+                operationLoading={operationRefresh.checking}
+                operationFailed={operationRefresh.failed}
                 scheduledStartDate={
                   !recurringUnknown && !requiresSupport
                     ? remoteRecurring?.scheduledStartDate
@@ -486,7 +504,7 @@ export default function FinancialDialogs() {
                 replacePending={Boolean(
                   remoteRecurring?.replacementRequired && remoteRecurring.canReplacePending
                 )}
-                actionError={c.actionError}
+                actionError={operationPending ? null : c.actionError}
                 errorAction={lastPaymentAction}
                 paymentAction={paymentAction}
                 protectedUntil={

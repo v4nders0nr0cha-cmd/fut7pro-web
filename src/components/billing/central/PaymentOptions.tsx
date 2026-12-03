@@ -11,6 +11,9 @@ type Props = {
   label: string;
   recurringUnknown?: boolean;
   operationPending?: boolean;
+  verifyOperation?: () => void;
+  operationLoading?: boolean;
+  operationFailed?: boolean;
   scheduledStartDate?: string;
   recurringLoading?: boolean;
   retryRecurring?: () => void;
@@ -78,6 +81,24 @@ export default function PaymentOptions(p: Props) {
   const supportNeeded = p.requiresSupport && !p.operationPending;
   const retryRecurring = p.recurringUnknown && !supportNeeded && !p.operationPending;
   const accessUntil = p.protectedUntil || p.trialEnd;
+  const pendingNotice = p.operationPending && (
+    <Notice>
+      {p.operationFailed
+        ? "Não foi possível atualizar a conferência. Vamos tentar novamente."
+        : "Estamos conferindo sua assinatura..."}
+      <div>
+        <button
+          type="button"
+          className={s.textButton}
+          onClick={p.verifyOperation}
+          disabled={p.operationLoading}
+          aria-busy={p.operationLoading}
+        >
+          Verificar novamente
+        </button>
+      </div>
+    </Notice>
+  );
   if (p.cardSelected && p.recurring && !recurringLocked)
     return (
       <div className={s.paymentFlow}>
@@ -160,9 +181,7 @@ export default function PaymentOptions(p: Props) {
               para concluir a contratação.
             </Notice>
           )}
-          {p.operationPending && (
-            <Notice>Seu pagamento está sendo conferido. Aguarde a atualização.</Notice>
-          )}
+          {pendingNotice}
           {retryRecurring && (
             <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
               {p.recurringLoading
@@ -201,9 +220,7 @@ export default function PaymentOptions(p: Props) {
           <strong>{p.label}</strong>
         </div>
       </div>
-      {p.operationPending && (
-        <Notice>Seu pagamento está sendo conferido. Aguarde a atualização.</Notice>
-      )}
+      {pendingNotice}
       {retryRecurring && (
         <Notice retry={p.recurringLoading ? undefined : p.retryRecurring}>
           {p.recurringLoading

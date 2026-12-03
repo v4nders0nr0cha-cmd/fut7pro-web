@@ -11,6 +11,7 @@ import PaymentConfirmationNotice, {
 import useSubscription from "@/hooks/useSubscription";
 import BillingAPI from "@/lib/api/billing";
 import { centralRequest, historyRequest } from "@/lib/api/subscription-central";
+import { OPERATION_CHECK_INTERVAL } from "../usePendingOperationRefresh";
 jest.mock("@/hooks/useSubscription");
 jest.mock("@/lib/api/subscription-central", () => ({
   centralRequest: jest.fn(),
@@ -227,6 +228,145 @@ beforeEach(() => {
         }
   );
 });
+afterEach(() => jest.useRealTimers());
+
+async function openPendingOperation() {
+  jest.useFakeTimers();
+  let pending = false;
+  (centralRequest as jest.Mock).mockImplementation(async () => ({
+    tenantId: group,
+    subscriptionId: `sub-${group}`,
+    capabilities: {
+      ...caps,
+      operationPending: pending,
+      canUseRecurring: !pending,
+      canUsePix: !pending,
+    },
+  }));
+  (BillingAPI.activateSubscription as jest.Mock).mockImplementation(async () => {
+    pending = true;
+    throw new Error("provider response lost");
+  });
+  const view = render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  fireEvent.click(screen.getByRole("button", { name: "Ver formas de pagamento" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
+  await screen.findByText("Estamos conferindo sua assinatura...");
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Verificar novamente" })).toBeEnabled()
+  );
+  return {
+    view,
+    complete: () => {
+      pending = false;
+    },
+  };
+}
+
+it.each(["automatic", "manual"])(
+  "conclui operação pendente com modal aberto por conferência %s",
+  async (mode) => {
+    const { complete } = await openPendingOperation();
+    expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
+    jest.useFakeTimers();
+    complete();
+    await act(async () => {
+      if (mode === "automatic") jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL);
+      else fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }));
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("Estamos conferindo sua assinatura...")).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeEnabled();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.queryByRole("link", { name: "Falar com o suporte" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar às opções de pagamento" }));
+    expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toBeEnabled();
+    const requests = (centralRequest as jest.Mock).mock.calls.length;
+    await act(async () => jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL * 3));
+    expect(centralRequest).toHaveBeenCalledTimes(requests);
+    expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+    expect(BillingAPI.createPixCharge).not.toHaveBeenCalled();
+  }
+);
+
+it.each(["close", "tenant"])(
+  "serializa conferências lentas e cancela a consulta ao %s",
+  async (exit) => {
+    const { view } = await openPendingOperation();
+    let finish!: (value: unknown) => void;
+    let signal!: AbortSignal;
+    (centralRequest as jest.Mock).mockImplementation((_path, requestSignal) => {
+      signal = requestSignal;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    const baseline = (centralRequest as jest.Mock).mock.calls.length;
+    await act(async () => jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL));
+    fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }));
+    await act(async () => jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL * 10));
+    expect(centralRequest).toHaveBeenCalledTimes(baseline + 1);
+    const oldSignal = signal;
+    const oldFinish = finish;
+    if (exit === "close") fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    else {
+      group = "b";
+      (centralRequest as jest.Mock).mockResolvedValue({
+        tenantId: "b",
+        subscriptionId: "sub-b",
+        capabilities: caps,
+      });
+      view.rerender(
+        <Harness>
+          <OverviewPanel />
+        </Harness>
+      );
+    }
+    expect(oldSignal.aborted).toBe(true);
+    await act(async () =>
+      oldFinish({
+        tenantId: "a",
+        subscriptionId: "sub-a",
+        capabilities: { ...caps, operationPending: false },
+      })
+    );
+    const count = (centralRequest as jest.Mock).mock.calls.length;
+    await act(async () => jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL * 3));
+    expect(centralRequest).toHaveBeenCalledTimes(count);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText("Estamos conferindo sua assinatura...")).not.toBeInTheDocument();
+    expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+  }
+);
+
+it("falha temporária conserva bloqueio e permite nova conferência sem suporte duplicado", async () => {
+  const { complete } = await openPendingOperation();
+  const original = (centralRequest as jest.Mock).getMockImplementation()!;
+  (centralRequest as jest.Mock)
+    .mockRejectedValueOnce(new Error("temporary failure"))
+    .mockImplementation(original);
+  fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }));
+  expect(await screen.findByText(/Não foi possível atualizar a conferência/)).toBeInTheDocument();
+  expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Falar com o suporte" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pagar com PIX" })).not.toBeInTheDocument();
+  complete();
+  fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }));
+  await waitFor(() =>
+    expect(screen.queryByText(/Não foi possível atualizar a conferência/)).not.toBeInTheDocument()
+  );
+  await waitFor(() => expect(screen.getByRole("checkbox")).toBeEnabled());
+});
 it("aguarda a assinatura antes de consultar capacidades, evitando cancelar a consulta inicial sem id", async () => {
   loading = true;
   const view = render(
@@ -320,7 +460,7 @@ it("atualiza operação desconhecida após falha e aguarda conferência sem nova
   fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
-  expect(await screen.findByText(/Seu pagamento está sendo conferido/)).toBeInTheDocument();
+  expect(await screen.findByText(/Estamos conferindo sua assinatura/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Falar com o suporte" })).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Continuar para o Mercado Pago" })

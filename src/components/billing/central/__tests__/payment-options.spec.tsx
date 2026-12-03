@@ -214,7 +214,7 @@ it("operação financeira pendente impede as duas modalidades sem avisos contrad
   render(<PaymentOptions {...props()} operationPending recurringUnknown requiresSupport />);
   expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toBeDisabled();
-  expect(screen.getByText(/Seu pagamento está sendo conferido/)).toBeInTheDocument();
+  expect(screen.getByText(/Estamos conferindo sua assinatura/)).toBeInTheDocument();
   expect(screen.queryByText(/Falar com o suporte/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).not.toBeInTheDocument();
 });
