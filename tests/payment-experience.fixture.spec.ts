@@ -268,10 +268,18 @@ for (const { interval, width } of scenarios) {
       )
     ).toBeVisible();
     await expect(dialog.getByText(/Você já tem uma assinatura automática/)).toHaveCount(0);
+    // Aguarda também as requisições de layout iniciadas antes da interação com a ajuda.
+    await page.waitForLoadState("networkidle");
     const consoleErrors: string[] = [];
+    const failedResources: string[] = [];
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        failedResources.push(`${response.status()} ${new URL(response.url()).pathname}`);
+    });
     page.on("pageerror", (error) => consoleErrors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") consoleErrors.push(message.text());
+      if (message.type() === "error")
+        consoleErrors.push(`${message.text()} ${message.location().url || ""}`);
     });
     const lowerHelp = dialog.getByRole("button", { name: "Qual a diferença entre as opções?" });
     const topHelp = dialog.getByRole("button", { name: "Ajuda: Entenda as formas de pagamento" });
@@ -287,13 +295,19 @@ for (const { interval, width } of scenarios) {
     await page.keyboard.press("Enter");
     await expect(topHelp).toHaveAttribute("aria-expanded", "true");
     await expect(helpPanel).toHaveCount(1);
-    if (width === 423)
-      expect(await helpPanel.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
+    if (width === 423) {
+      const duration = await helpPanel.evaluate((el) => getComputedStyle(el).transitionDuration);
+      // A regra global usa 0,01 ms com !important para encerrar eventos de transição.
+      expect(duration.split(",").every((value) => parseFloat(value) <= 0.00001)).toBe(true);
+    }
     await expect(helpPanel).toContainText(interval === "month" ? "a cada mês" : "a cada ano");
     await expect(
       helpPanel.getByRole("heading", { name: "Entenda as formas de pagamento" })
     ).toBeInViewport();
     await expect(helpPanel.getByText("Dias gratuitos", { exact: true })).toBeVisible();
+    await helpPanel.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
     await page.screenshot({ path: info.outputPath(`after-help-${width}.png`), fullPage: false });
     await topHelp.focus();
     await page.keyboard.press("Space");
@@ -304,7 +318,7 @@ for (const { interval, width } of scenarios) {
     await topHelp.click();
     await expect(helpPanel).not.toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(backgroundScroll);
-    expect(consoleErrors).toEqual([]);
+    expect(consoleErrors, failedResources.join("\n")).toEqual([]);
     await topHelp.focus();
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("button", { name: "Fechar modal" })).toBeFocused();

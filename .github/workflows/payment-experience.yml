@@ -61,10 +61,10 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096 --require ./tests/admin/deny-production-api.cjs
         run: pnpm build
-      - name: Test and capture four viewports
+      - name: Test and capture six viewport widths
         env:
           PAYMENT_CAPTURE_BASELINE: ${{ matrix.version == 'before' && '1' || '0' }}
-        run: pnpm exec playwright test tests/payment-experience.fixture.spec.ts --project=chromium --project=webkit --workers=1 --reporter=line --output=test-results/payment-${{ matrix.version }}
+        run: pnpm exec playwright test tests/payment-experience.fixture.spec.ts --project=chromium --project=webkit --workers=2 --reporter=line --output=test-results/payment-${{ matrix.version }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
