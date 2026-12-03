@@ -310,7 +310,7 @@ export default function PaymentOptions(p: Props) {
             <button
               className={s.button}
               type="button"
-              disabled={!recurringAvailable || recurringLocked}
+              disabled={!available || p.recurringUnknown || recurringLocked}
               aria-expanded={p.cardSelected}
               aria-controls="central-card-consent"
               ref={choice}

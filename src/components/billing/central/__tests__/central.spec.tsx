@@ -227,6 +227,27 @@ beforeEach(() => {
         }
   );
 });
+it("aguarda a assinatura antes de consultar capacidades, evitando cancelar a consulta inicial sem id", async () => {
+  loading = true;
+  const view = render(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  await act(async () => {});
+  expect(centralRequest).not.toHaveBeenCalled();
+  loading = false;
+  view.rerender(
+    <Harness>
+      <OverviewPanel />
+    </Harness>
+  );
+  await waitFor(() => expect(centralRequest).toHaveBeenCalledTimes(1));
+  const signal = (centralRequest as jest.Mock).mock.calls[0][1] as AbortSignal;
+  expect(signal.aborted).toBe(false);
+  const open = await screen.findByRole("button", { name: "Ver opções de pagamento" });
+  await waitFor(() => expect(open).toBeEnabled());
+});
 it.each(["close-before-response", "back-after-error"])(
   "descarta erros da interação encerrada: %s",
   async (flow) => {
@@ -271,7 +292,7 @@ it.each(["close-before-response", "back-after-error"])(
     expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
   }
 );
-it("atualiza operação desconhecida após falha e oferece suporte sem nova contratação", async () => {
+it("atualiza operação desconhecida após falha e aguarda conferência sem nova contratação", async () => {
   let operationPending = false;
   (centralRequest as jest.Mock).mockImplementation(async () => ({
     tenantId: group,
@@ -299,10 +320,8 @@ it("atualiza operação desconhecida após falha e oferece suporte sem nova cont
   fireEvent.click(screen.getByRole("button", { name: /Ver formas de pagamento/ }));
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Continuar para o Mercado Pago" }));
-  expect(await screen.findByRole("link", { name: "Falar com o suporte" })).toHaveAttribute(
-    "href",
-    expect.stringContaining("https://wa.me/")
-  );
+  expect(await screen.findByText(/Seu pagamento está sendo conferido/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Falar com o suporte" })).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Continuar para o Mercado Pago" })
   ).not.toBeInTheDocument();

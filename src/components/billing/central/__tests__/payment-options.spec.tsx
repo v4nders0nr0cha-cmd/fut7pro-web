@@ -194,7 +194,14 @@ it.each([false, true])(
   "falha de recorrência não bloqueia PIX; suporte prevalece sobre nova tentativa %s",
   (requiresSupport) => {
     const p = props();
-    render(<PaymentOptions {...p} recurringUnknown requiresSupport={requiresSupport} />);
+    render(
+      <PaymentOptions
+        {...p}
+        recurringUnknown
+        retryRecurring={jest.fn()}
+        requiresSupport={requiresSupport}
+      />
+    );
     expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Ver formas de pagamento" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Tentar novamente" }) !== null).toBe(
