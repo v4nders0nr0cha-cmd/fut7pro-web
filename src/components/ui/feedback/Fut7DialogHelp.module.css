@@ -1,0 +1,82 @@
+.trigger {
+  cursor: pointer;
+  transition:
+    background-color 160ms,
+    border-color 160ms,
+    transform 120ms;
+}
+.trigger:hover {
+  background-color: #facc1520;
+  border-color: #fde047;
+}
+.trigger:active {
+  transform: scale(0.96);
+  background-color: #facc1530;
+}
+.trigger:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 3px;
+}
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  margin-bottom: 0;
+  transition:
+    grid-template-rows 180ms ease,
+    opacity 160ms ease,
+    margin-bottom 180ms ease,
+    visibility 0s 180ms;
+}
+.reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  margin-bottom: 20px;
+  transition-delay: 0s;
+}
+.clip {
+  overflow: hidden;
+  min-height: 0;
+}
+.panel {
+  border: 1px solid #e9bd3545;
+  border-radius: 12px;
+  padding: 16px;
+  background: #171b21;
+  overflow-wrap: anywhere;
+}
+.panel h3 {
+  margin: 0 0 12px;
+  color: #f1d16b;
+  font-weight: 700;
+  font-size: 14px;
+}
+.panel h3:focus {
+  outline: none;
+}
+.panel section + section {
+  margin-top: 12px;
+}
+.panel h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #edf0f4;
+}
+.panel p {
+  margin: 0;
+  font-size: 13px;
+  color: #b9c2ce;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .reveal {
+    transition: none;
+  }
+  .trigger:active {
+    transform: none;
+  }
+}

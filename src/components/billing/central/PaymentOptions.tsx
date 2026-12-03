@@ -5,6 +5,7 @@ import { Info, QrCode, ChevronDown, ArrowRight, LoaderCircle } from "lucide-reac
 import type { ChargePricing } from "@/lib/api/billing";
 import { money, date } from "./presentation";
 import { Notice } from "./Common";
+import { DialogHelpToggle } from "@/components/ui/feedback/Fut7DialogBase";
 import s from "./central.module.css";
 
 type Props = {
@@ -399,35 +400,10 @@ export default function PaymentOptions(p: Props) {
           </section>
         )}
       </div>
-      <details className={s.paymentHelp}>
-        <summary tabIndex={0}>
-          <Info size={14} aria-hidden="true" /> Qual a diferença entre as opções?
-          <ChevronDown size={14} aria-hidden="true" />
-        </summary>
-        <div>
-          {p.recurring && (
-            <section aria-label="Sobre a assinatura automática">
-              <h3>Assinatura automática — Mercado Pago</h3>
-              <p>
-                Você escolhe como pagar e autoriza a assinatura. Depois, as próximas cobranças
-                acontecem automaticamente, conforme as condições confirmadas no Mercado Pago.
-              </p>
-            </section>
-          )}
-          {p.pix && (
-            <section aria-label="Sobre o pagamento manual">
-              <h3>Pagamento manual — PIX</h3>
-              <p>
-                {p.interval === "month" || p.interval === "year"
-                  ? `Você paga pelo PIX uma vez por ${period}.`
-                  : "Você paga pelo PIX um período do seu plano."}{" "}
-                O PIX não faz cobranças automáticas. Quando chegar a hora de renovar, volte ao
-                Fut7Pro e faça outro pagamento. O valor final será mostrado na cobrança PIX.
-              </p>
-            </section>
-          )}
-        </div>
-      </details>
+      <DialogHelpToggle className={s.paymentHelpButton}>
+        <Info size={14} aria-hidden="true" /> Qual a diferença entre as opções?
+        <ChevronDown size={14} aria-hidden="true" />
+      </DialogHelpToggle>
       {!price && (
         <p role="status" className={s.small}>
           O valor precisa ser confirmado pelo sistema antes de iniciar o pagamento.{" "}

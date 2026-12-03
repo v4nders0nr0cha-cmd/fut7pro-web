@@ -22,6 +22,7 @@ jest.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { email: principalEmail, name: "Admin" } } }),
 }));
 jest.mock("@/components/ui/feedback/Fut7DialogBase", () => ({
+  DialogHelpToggle: () => null,
   __esModule: true,
   default: ({ open, title, children, onClose }: any) =>
     open ? (
