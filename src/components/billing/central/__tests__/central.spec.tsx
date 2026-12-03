@@ -889,9 +889,17 @@ it.each(["unknown", "timeout"])(
     expect(
       await screen.findByText(/Não foi possível conferir sua assinatura automática/)
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Pagar com PIX/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /Ver formas de pagamento/ })).toBeDisabled();
     expect(BillingAPI.activateSubscription).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /Falar com o suporte/ })).not.toBeInTheDocument();
+    (BillingAPI.createPixCharge as jest.Mock).mockResolvedValue({
+      invoice: { amount: 15000 },
+      pix: { qrCode: "SAFE-MANUAL-PIX" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Pagar com PIX/ }));
+    expect(await screen.findByDisplayValue("SAFE-MANUAL-PIX")).toBeInTheDocument();
+    expect(BillingAPI.createPixCharge).toHaveBeenCalledTimes(1);
   }
 );
 it("consentimento de substituição é enviado explicitamente; carregamento e erro ficam junto da ação", async () => {
