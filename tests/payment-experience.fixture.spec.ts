@@ -18,6 +18,11 @@ for (const { interval, width } of scenarios) {
     await page.setViewportSize({ width, height });
     if (width === 423) await page.emulateMedia({ reducedMotion: "reduce" });
     const guide = await installGuide(page);
+    // O tema é público. O servidor genérico de fixture exige autenticação antes
+    // desse contrato; o WebKit pode revalidá-lo durante as interações do modal.
+    await page.route("**/api/public/grupo-fixture/tenant", (route) =>
+      route.fulfill({ json: { themeKey: "default" } })
+    );
     Object.assign(guide.state, {
       dashboardInviteDismissedAt: "2026-11-21T12:00:00Z",
       preparationCelebratedAt: "2026-11-21T12:00:00Z",
