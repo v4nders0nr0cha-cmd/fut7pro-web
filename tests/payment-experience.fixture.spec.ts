@@ -28,6 +28,9 @@ for (const { interval, width } of scenarios) {
       recurringLinked = false;
     let remoteState = "authorized",
       replacePending = false;
+    let returnCheckout = false;
+    const checkoutUrl =
+      "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=fixture-only";
     let replacementConsent: { automatic: boolean; replacementToken?: string } | undefined;
     const access = {
       canAccess: true,
@@ -82,6 +85,7 @@ for (const { interval, width } of scenarios) {
         } else if (path.endsWith("activate")) {
           cardPosts++;
           replacementConsent = route.request().postDataJSON().checkoutAuthorization;
+          if (returnCheckout) return route.fulfill({ json: { checkoutUrl, pricing: pricing() } });
           await new Promise((resolve) => setTimeout(resolve, 700));
           return route.fulfill({
             status: 409,
@@ -125,6 +129,8 @@ for (const { interval, width } of scenarios) {
             operationPending: false,
           },
         };
+      else if (path.endsWith("recurring-status") && remoteState === "unavailable")
+        return route.fulfill({ status: 503, json: { message: "Falha temporária simulada" } });
       else if (path.endsWith("recurring-status"))
         body = {
           state: remoteState,
@@ -133,6 +139,7 @@ for (const { interval, width } of scenarios) {
           replacementToken: replacePending ? "fixture-revision" : undefined,
           canReplacePending: remoteState === "pending",
           protectedUntil: access.effectiveAccessUntil,
+          scheduledStartDate: returnCheckout ? access.effectiveAccessUntil : undefined,
         };
       else if (path.endsWith("status"))
         body = {
@@ -347,19 +354,24 @@ for (const { interval, width } of scenarios) {
     );
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    for (const state of ["pending", "cancelled", "unknown"]) {
+    for (const state of ["pending", "cancelled", "unknown", "unavailable"]) {
       remoteState = state;
       replacePending = state === "pending";
       await page.getByRole("button", { name: "Regularizar pagamento", exact: true }).click();
       dialog = page.getByRole("dialog");
-      if (state === "unknown") {
+      if (state === "unknown" || state === "unavailable") {
         await expect(
           dialog.getByText(/Não foi possível conferir sua assinatura automática/)
         ).toBeVisible();
-        await expect(dialog.getByRole("button", { name: /Pagar com PIX/ })).toBeDisabled();
+        await expect(dialog.getByRole("button", { name: /Pagar com PIX/ })).toBeEnabled();
+        await expect(dialog.getByRole("link", { name: "Falar com o suporte" })).toHaveCount(0);
         await expect(
           dialog.getByRole("button", { name: /Ver formas de pagamento/ })
         ).toBeDisabled();
+        await page.screenshot({
+          path: info.outputPath(`recurring-unknown-pix-available-${width}.png`),
+          fullPage: false,
+        });
       } else {
         await expect(dialog.getByRole("button", { name: /Pagar com PIX/ })).toBeEnabled();
         await expect(dialog.getByText(/Você já tem uma assinatura automática/)).toHaveCount(0);
@@ -383,5 +395,25 @@ for (const { interval, width } of scenarios) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
+    // O destino oficial é interceptado nesta fixture: nenhuma consulta ou operação real.
+    await page.route(checkoutUrl, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<title>Checkout simulado</title>",
+      })
+    );
+    remoteState = "pending";
+    replacePending = false;
+    returnCheckout = true;
+    await page.getByRole("button", { name: "Regularizar pagamento", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Ver formas de pagamento" }).click();
+    await expect(dialog.getByText(/contratar agora sem perder seus dias grátis/)).toBeVisible();
+    await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Continuar para o Mercado Pago" }).click();
+    await expect(page).toHaveURL(checkoutUrl);
+    expect(replacementConsent).toEqual({ automatic: true });
+    expect(cardPosts).toBe(3);
   });
 }
