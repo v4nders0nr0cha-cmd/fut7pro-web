@@ -29,6 +29,8 @@ for (const { interval, width } of scenarios) {
     let remoteState = "authorized",
       replacePending = false;
     let returnCheckout = false;
+    let operationPending = false;
+    let leaveOperationPending = false;
     const checkoutUrl =
       "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=fixture-only";
     let replacementConsent: { automatic: boolean; replacementToken?: string } | undefined;
@@ -84,6 +86,7 @@ for (const { interval, width } of scenarios) {
           };
         } else if (path.endsWith("activate")) {
           cardPosts++;
+          if (leaveOperationPending) operationPending = true;
           replacementConsent = route.request().postDataJSON().checkoutAuthorization;
           if (returnCheckout) return route.fulfill({ json: { checkoutUrl, pricing: pricing() } });
           await new Promise((resolve) => setTimeout(resolve, 700));
@@ -121,12 +124,12 @@ for (const { interval, width } of scenarios) {
           capabilities: {
             canViewHistory: true,
             canPay: true,
-            canUseRecurring: true,
-            canUsePix: true,
+            canUseRecurring: !operationPending,
+            canUsePix: !operationPending,
             canApplyCoupon: !coupon,
             canChangePlan: false,
             canCancel: true,
-            operationPending: false,
+            operationPending,
           },
         };
       else if (path.endsWith("recurring-status") && remoteState === "unavailable")
@@ -395,6 +398,34 @@ for (const { interval, width } of scenarios) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
+    remoteState = "pending";
+    replacePending = false;
+    leaveOperationPending = true;
+    await page.getByRole("button", { name: "Regularizar pagamento", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Ver formas de pagamento" }).click();
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Continuar para o Mercado Pago" }).click();
+    await expect(dialog.getByText("Estamos conferindo sua assinatura...")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Verificar novamente" })).toBeEnabled();
+    await expect(dialog.getByText(/Provedor simulado/)).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Falar com o suporte" })).toHaveCount(0);
+    await page.screenshot({
+      path: info.outputPath(`pending-operation-${width}.png`),
+      fullPage: false,
+    });
+    operationPending = false;
+    leaveOperationPending = false;
+    // A janela permanece aberta; somente o backend simulado muda de estado.
+    await expect(dialog.getByText("Estamos conferindo sua assinatura...")).toHaveCount(0, {
+      timeout: 20000,
+    });
+    await expect(dialog.getByRole("checkbox")).toBeEnabled();
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    await dialog.getByRole("button", { name: "Voltar às opções de pagamento" }).click();
+    await expect(dialog.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled();
+    expect(cardPosts).toBe(3);
+    await page.keyboard.press("Escape");
     // O destino oficial é interceptado nesta fixture: nenhuma consulta ou operação real.
     await page.route(checkoutUrl, (route) =>
       route.fulfill({
@@ -414,6 +445,6 @@ for (const { interval, width } of scenarios) {
     await dialog.getByRole("button", { name: "Continuar para o Mercado Pago" }).click();
     await expect(page).toHaveURL(checkoutUrl);
     expect(replacementConsent).toEqual({ automatic: true });
-    expect(cardPosts).toBe(3);
+    expect(cardPosts).toBe(4);
   });
 }

@@ -8,6 +8,7 @@ export default function usePendingOperationRefresh(options: {
   scope: string | null;
   pending: boolean;
   loading: boolean;
+  ready: boolean;
   revalidate: (signal: AbortSignal) => Promise<CapabilityResponse | undefined>;
   completed: () => Promise<void>;
 }) {
@@ -21,6 +22,7 @@ export default function usePendingOperationRefresh(options: {
     check: () => void;
     schedule: () => void;
     stopTimer: () => void;
+    finish: () => boolean;
   } | null>(null);
   const [state, setState] = useState({
     scope: epoch,
@@ -36,10 +38,18 @@ export default function usePendingOperationRefresh(options: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let checking = false;
     let waiting = latest.current.pending;
+    let refreshed = false;
     const current = () => !controller.signal.aborted && identity.current.epoch === scope;
     const stopTimer = () => {
       clearTimeout(timer);
       timer = undefined;
+    };
+    const finish = () => {
+      if (!current() || !refreshed || latest.current.pending || !latest.current.ready) return false;
+      waiting = false;
+      stopTimer();
+      setState({ scope, pending: false, checking: false, failed: false });
+      return true;
     };
     const schedule = () => {
       if (current() && (waiting || latest.current.pending) && !checking && !timer)
@@ -49,6 +59,7 @@ export default function usePendingOperationRefresh(options: {
         }, OPERATION_CHECK_INTERVAL);
     };
     async function check() {
+      if (finish()) return;
       if (!current() || checking || latest.current.loading) {
         schedule();
         return;
@@ -67,11 +78,12 @@ export default function usePendingOperationRefresh(options: {
           // Atualiza preço, assinatura e recorrência antes de permitir outra ação.
           await latest.current.completed();
           if (current()) {
-            waiting = false;
-            setState({ scope, pending: false, checking: false, failed: false });
+            refreshed = true;
+            if (!finish()) setState({ scope, pending: true, checking: false, failed: false });
           }
           return;
         }
+        refreshed = false;
         setState({ scope, pending: true, checking: false, failed: false });
       } catch {
         if (current()) setState({ scope, pending: true, checking: false, failed: true });
@@ -80,7 +92,7 @@ export default function usePendingOperationRefresh(options: {
         if (current()) schedule();
       }
     }
-    controls.current = { check: () => void check(), schedule, stopTimer };
+    controls.current = { check: () => void check(), schedule, stopTimer, finish };
     setState({ scope, pending: latest.current.pending, checking: false, failed: false });
     schedule();
     return () => {
@@ -90,9 +102,10 @@ export default function usePendingOperationRefresh(options: {
     };
   }, [options.scope, epoch]);
   useEffect(() => {
+    if (!options.pending && controls.current?.finish()) return;
     if (options.pending) controls.current?.schedule();
     else if (!state.pending && !state.checking) controls.current?.stopTimer();
-  }, [options.pending, options.scope, state.pending, state.checking]);
+  }, [options.pending, options.scope, options.ready, state.pending, state.checking]);
 
   return {
     pending: options.pending || (state.scope === epoch && state.pending),

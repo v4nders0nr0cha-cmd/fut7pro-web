@@ -65,7 +65,7 @@ export default function PaymentOptions(p: Props) {
     if (p.cardSelected) consent.current?.focus();
     else if (wasSelected.current) choice.current?.focus();
     wasSelected.current = p.cardSelected;
-  }, [p.cardSelected]);
+  }, [p.cardSelected, p.recurring, recurringLocked, p.operationPending]);
   const period = p.interval === "year" ? "ano" : p.interval === "month" ? "mês" : "período";
   const pixDescription =
     p.interval === "month" || p.interval === "year"

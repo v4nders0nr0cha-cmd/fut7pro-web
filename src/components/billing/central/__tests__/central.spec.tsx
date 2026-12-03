@@ -270,12 +270,63 @@ async function openPendingOperation() {
   };
 }
 
+it("aguarda a nova confirmação comercial antes de liberar pagamento", async () => {
+  let refreshing = false;
+  let finish!: () => void;
+  const refreshSubscription = jest.fn(() => {
+    refreshing = true;
+    return new Promise<void>((resolve) => {
+      finish = () => {
+        refreshing = false;
+        resolve();
+      };
+    });
+  });
+  (useSubscription as jest.Mock).mockImplementation(() => ({
+    ...hook(),
+    subscriptionLoading: refreshing,
+    refreshSubscription,
+  }));
+  const { complete, view } = await openPendingOperation();
+  complete();
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }))
+  );
+  expect(refreshSubscription).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Estamos conferindo sua assinatura...")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pagar com PIX" })).not.toBeInTheDocument();
+  await act(async () => {
+    finish();
+    view.rerender(
+      <Harness>
+        <OverviewPanel />
+      </Harness>
+    );
+  });
+  await waitFor(() => expect(screen.getByRole("checkbox")).toBeEnabled());
+  expect(screen.queryByText("Estamos conferindo sua assinatura...")).not.toBeInTheDocument();
+});
+
+it("não força uma modalidade que continua indisponível após a conferência", async () => {
+  await openPendingOperation();
+  (centralRequest as jest.Mock).mockResolvedValue({
+    tenantId: group,
+    subscriptionId: `sub-${group}`,
+    capabilities: { ...caps, operationPending: false, canUseRecurring: false, canUsePix: true },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verificar novamente" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Pagar com PIX" })).toBeEnabled());
+  expect(screen.queryByRole("button", { name: "Ver formas de pagamento" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(BillingAPI.activateSubscription).toHaveBeenCalledTimes(1);
+});
+
 it.each(["automatic", "manual"])(
   "conclui operação pendente com modal aberto por conferência %s",
   async (mode) => {
     const { complete } = await openPendingOperation();
     expect(screen.queryByText(/Não foi possível confirmar a operação/)).not.toBeInTheDocument();
-    jest.useFakeTimers();
+
     complete();
     await act(async () => {
       if (mode === "automatic") jest.advanceTimersByTime(OPERATION_CHECK_INTERVAL);

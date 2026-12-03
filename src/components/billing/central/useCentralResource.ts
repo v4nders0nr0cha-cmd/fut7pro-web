@@ -62,7 +62,7 @@ export default function useCentralResource<T>(
         })
         .catch((error) => {
           if (identity.current !== key || sequence.current !== request || controller.signal.aborted)
-            return;
+            return undefined;
           setStored((old) => ({
             ...old,
             key,
@@ -77,6 +77,7 @@ export default function useCentralResource<T>(
                 ? "Seu acesso permite apenas o resumo da assinatura."
                 : "Não foi possível carregar estas informações. Tente novamente.",
           }));
+          return undefined;
         })
         .finally(() => {
           signal?.removeEventListener("abort", abort);

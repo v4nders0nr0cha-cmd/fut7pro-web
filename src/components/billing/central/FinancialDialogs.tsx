@@ -107,7 +107,8 @@ export default function FinancialDialogs() {
     scope:
       dialog?.type === "payment" && c.subscription?.id ? `${c.scope}:${c.subscription.id}` : null,
     pending: caps?.operationPending === true,
-    loading: c.capabilities.loading || c.subscriptionLoading,
+    loading: c.busy || c.capabilities.loading || c.subscriptionLoading,
+    ready: c.ready,
     revalidate: c.capabilities.revalidate,
     completed: async () => {
       c.clearInteraction();
