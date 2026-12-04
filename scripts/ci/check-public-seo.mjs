@@ -100,6 +100,21 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   assert.ok(ready, "servidor não iniciou");
+  const robots = await (await get("/robots.txt")).text();
+  const allowed = (pathname) => {
+    const matching = [...robots.matchAll(/^(Allow|Disallow):\s*(\S+)$/gm)]
+      .filter((rule) => pathname.startsWith(rule[2]))
+      .sort((a, b) => b[2].length - a[2].length);
+    return !matching.length || matching[0][1] === "Allow";
+  };
+  assert.equal(allowed("/api/public/grupo-integracao/athletes"), true);
+  assert.equal(allowed("/api/admin/atletas"), false);
+  assert.equal(allowed("/api/auth/session"), false);
+  assert.equal(allowed("/_next/static/css/atual.css"), true);
+  const publicApi = await get("/api/public/grupo-integracao/athletes");
+  assert.equal(publicApi.status, 200);
+  assert.match(publicApi.headers.get("x-robots-tag"), /noindex/);
+  assert.equal((await publicApi.json()).results.length, 1);
   for (const ua of ["Mozilla/5.0", "Googlebot"]) {
     for (const pathname of [
       "/ausente/estatisticas",

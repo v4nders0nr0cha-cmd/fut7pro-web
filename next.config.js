@@ -27,7 +27,11 @@ const nextConfig = {
   // Headers de segurança
   async headers() {
     return [
-      // Noindex apenas nas áreas privadas (não em APIs públicas)
+      // JSON público pode apoiar renderização sem ser indexado como página.
+      {
+        source: "/api/public/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+      },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/superadmin/:path*",
