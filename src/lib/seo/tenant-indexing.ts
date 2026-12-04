@@ -3,23 +3,29 @@ import { getApiBase } from "@/lib/get-api-base";
 
 export type TenantIndexingPolicy = { slug: string; indexable: boolean; paths: string[] };
 
-export const loadTenantIndexingPolicy = cache(async (slug: string): Promise<TenantIndexingPolicy> => {
-  const unavailable = { slug, indexable: false, paths: [] };
-  try {
-    const response = await fetch(`${getApiBase()}/public/${encodeURIComponent(slug)}/seo`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) return unavailable;
-    const data = await response.json();
-    if (data?.slug !== slug || typeof data.indexable !== "boolean" || !Array.isArray(data.paths)) {
+export const loadTenantIndexingPolicy = cache(
+  async (slug: string): Promise<TenantIndexingPolicy> => {
+    const unavailable = { slug, indexable: false, paths: [] };
+    try {
+      const response = await fetch(`${getApiBase()}/public/${encodeURIComponent(slug)}/seo`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return unavailable;
+      const data = await response.json();
+      if (
+        data?.slug !== slug ||
+        typeof data.indexable !== "boolean" ||
+        !Array.isArray(data.paths)
+      ) {
+        return unavailable;
+      }
+      return data;
+    } catch {
       return unavailable;
     }
-    return data;
-  } catch {
-    return unavailable;
   }
-});
+);
 
 export function isTenantPathIndexable(policy: TenantIndexingPolicy, path: string): boolean {
   if (!policy.indexable) return false;

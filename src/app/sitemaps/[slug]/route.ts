@@ -32,9 +32,19 @@ export async function GET(_request: Request, context: RouteContext) {
   const baseUrl = resolveAppBaseUrl();
   const apiBase = getApiBase();
   let entries;
-  try { entries = await resolveTenantSitemapEntries(baseUrl, apiBase, slug); }
-  catch { return new Response("Sitemap temporariamente indisponível.", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "60" } }); }
-  if (entries === null || entries.length === 0) return new Response("Sitemap não disponível.", { status: 404, headers: { "Cache-Control": "no-store" } });
+  try {
+    entries = await resolveTenantSitemapEntries(baseUrl, apiBase, slug);
+  } catch {
+    return new Response("Sitemap temporariamente indisponível.", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+    });
+  }
+  if (entries === null || entries.length === 0)
+    return new Response("Sitemap não disponível.", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
   const xml = renderSitemapUrlSetXml(entries);
 
   return new Response(xml, {

@@ -2,11 +2,18 @@ import PublicSWRSeed from "@/components/public/PublicSWRSeed";
 import { publicPageSeed } from "@/lib/seo/public-page-seed";
 import Page from "@/app/(public)/estatisticas/ranking-geral/page";
 
-export default async function PublicPage({ params, searchParams }: {
+export default async function PublicPage({
+  params,
+  searchParams,
+}: {
   params: Promise<{ slug: string; athleteSlug?: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug, athleteSlug } = await params;
   const fallback = await publicPageSeed(slug, `/estatisticas/ranking-geral`, await searchParams);
-  return <PublicSWRSeed fallback={fallback}><Page /></PublicSWRSeed>;
+  return (
+    <PublicSWRSeed fallback={fallback}>
+      <Page />
+    </PublicSWRSeed>
+  );
 }

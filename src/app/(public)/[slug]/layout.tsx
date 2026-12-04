@@ -92,7 +92,8 @@ export async function generateMetadata({
   const title = pageSeo.title;
   const description = pageSeo.description;
   const policy = await loadTenantIndexingPolicy(slug);
-  const shouldIndex = Boolean(tenant) && !pageSeo.noindex && isTenantPathIndexable(policy, canonicalPath);
+  const shouldIndex =
+    Boolean(tenant) && !pageSeo.noindex && isTenantPathIndexable(policy, canonicalPath);
 
   return {
     title: {

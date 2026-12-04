@@ -38,7 +38,9 @@ function normalizePathSegment(input?: string | null) {
 }
 
 function dedupeSlugs(slugs: string[]) {
-  return Array.from(new Set(slugs.map(normalizeTenantSlug).filter((slug): slug is string => Boolean(slug))));
+  return Array.from(
+    new Set(slugs.map(normalizeTenantSlug).filter((slug): slug is string => Boolean(slug)))
+  );
 }
 
 function extractSlugCandidatesFromArray(payload: unknown): string[] {
@@ -86,12 +88,21 @@ async function fetchTenantSlugsFromBackend(
   const endpoint = customEndpoint || `${trimBaseUrl(apiBase)}/public/sitemap/slugs`;
 
   try {
-    const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const response = await fetch(endpoint, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
     if (!response.ok) return { ok: false, slugs: [] };
     const payload = (await response.json().catch(() => null)) as unknown;
     if (!payload) return { ok: false, slugs: [] };
-    if (!Array.isArray(payload) && !(typeof payload === "object" &&
-      (Array.isArray((payload as { results?: unknown }).results) || Array.isArray((payload as { slugs?: unknown }).slugs)))) {
+    if (
+      !Array.isArray(payload) &&
+      !(
+        typeof payload === "object" &&
+        (Array.isArray((payload as { results?: unknown }).results) ||
+          Array.isArray((payload as { slugs?: unknown }).slugs))
+      )
+    ) {
       return { ok: false, slugs: [] };
     }
     return { ok: true, slugs: dedupeSlugs(extractSlugCandidates(payload)) };
@@ -134,9 +145,6 @@ async function fetchAthletePaths(apiBase: string, slug: string) {
 
       const encodedAthleteSlug = encodeURIComponent(athleteSlug);
       paths.add(`/atletas/${encodedAthleteSlug}`);
-
-
-
     }
   } catch (error) {
     throw error;
@@ -167,20 +175,28 @@ export async function resolveTenantSitemapEntries(baseUrl: string, apiBase: stri
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Política pública temporariamente indisponível.");
-  const policy = await response.json() as { slug?: string; indexable?: boolean; paths?: string[] };
-  if (policy.slug !== slug || typeof policy.indexable !== "boolean" || !Array.isArray(policy.paths)) {
+  const policy = (await response.json()) as {
+    slug?: string;
+    indexable?: boolean;
+    paths?: string[];
+  };
+  if (
+    policy.slug !== slug ||
+    typeof policy.indexable !== "boolean" ||
+    !Array.isArray(policy.paths)
+  ) {
     throw new Error("Política pública inválida.");
   }
   if (!policy.indexable) return [];
-  const entries: SitemapUrlEntry[] = policy.paths.filter(path =>
-    path === "" || /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path)
-  ).map(path => ({ loc: createSitemapUrl(baseUrl, slug, path) }));
+  const entries: SitemapUrlEntry[] = policy.paths
+    .filter((path) => path === "" || /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path))
+    .map((path) => ({ loc: createSitemapUrl(baseUrl, slug, path) }));
   if (policy.paths.includes("/atletas")) {
     for (const path of await fetchAthletePaths(apiBase, slug)) {
       entries.push({ loc: createSitemapUrl(baseUrl, slug, path) });
     }
   }
-  return Array.from(new Map(entries.map(entry => [entry.loc, entry])).values());
+  return Array.from(new Map(entries.map((entry) => [entry.loc, entry])).values());
 }
 
 export function renderSitemapIndexXml(entries: SitemapIndexEntry[]) {

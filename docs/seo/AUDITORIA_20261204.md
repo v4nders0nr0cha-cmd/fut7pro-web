@@ -96,3 +96,57 @@ Prefixo: https://app.fut7pro.com.br. Quatro URLs do tenant temporário já respo
 | `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/goleiros` | 404 | 404 real já confirmado; novo rastreamento necessário |
 | `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/atacantes` | 404 | 404 real já confirmado; novo rastreamento necessário |
 | `/vitrine/atletas/kaique/historico` | 200 | API do atleta retorna 404, HTML 200; corrigido pelo preflight |
+
+## Relação das 43 URLs comerciais não indexadas
+
+Prefixo: https://www.fut7pro.com.br/. Categoria observada no relatório original de 29/11/2026; a inspeção individual pode refletir outra atualização do Google.
+
+| Caminho | Motivo original |
+| --- | --- |
+| `/blog/apps-para-organizar-pelada` | Detectada sem indexação |
+| `/blog/checklist-sorteio-times-futebol-7` | Detectada sem indexação |
+| `/blog/controle-financeiro-para-racha` | Detectada sem indexação |
+| `/blog/sorteio-inteligente-futebol7-times-equilibrados` | Detectada sem indexação |
+| `/contato` | Detectada sem indexação |
+| `/embaixadores` | Detectada sem indexação |
+| `/encontrar-racha` | Detectada sem indexação |
+| `/para-atletas` | Detectada sem indexação |
+| `/recursos/comunicacao-e-engajamento` | Detectada sem indexação |
+| `/recursos/conquistas-e-campeoes` | Detectada sem indexação |
+| `/recursos/gestao-de-atletas` | Detectada sem indexação |
+| `/recursos/grandes-torneios` | Detectada sem indexação |
+| `/recursos/integracoes` | Detectada sem indexação |
+| `/recursos/mensalistas` | Detectada sem indexação |
+| `/recursos/monetizacao-do-racha` | Detectada sem indexação |
+| `/recursos/multi-admin` | Detectada sem indexação |
+| `/recursos/partidas-e-resultados` | Detectada sem indexação |
+| `/recursos/patrocinios` | Detectada sem indexação |
+| `/recursos/perfil-do-atleta` | Detectada sem indexação |
+| `/recursos/placar-ao-vivo` | Detectada sem indexação |
+| `/recursos/prestacao-de-contas` | Detectada sem indexação |
+| `/recursos/rankings-estatisticas` | Detectada sem indexação |
+| `/recursos/relatorios` | Detectada sem indexação |
+| `/recursos/site-publico-do-racha` | Detectada sem indexação |
+| `/recursos/sorteio-inteligente` | Detectada sem indexação |
+| `/termos` | Detectada sem indexação |
+| `/blog/pelada-racha-baba-varzea-nomes-do-futebol-amador` | Rastreada sem indexação |
+| `/_next/static/media/4c9affa5bc8f420e-s.p.woff2` | Rastreada sem indexação |
+| `/blog/tag/futebol-7` | Rastreada sem indexação |
+| `/blog/tag/sistema-para-pelada` | Rastreada sem indexação |
+| `/blog/tag/futebol-entre-amigos` | Rastreada sem indexação |
+| `/blog/tag/ideias-para-movimentar-o-racha` | Rastreada sem indexação |
+| `/blog/mensalistas-no-racha` | Rastreada sem indexação |
+| `/blog/copa-do-mundo-no-racha` | Rastreada sem indexação |
+| `/blog/app-para-organizar-pelada-e-racha` | Rastreada sem indexação |
+| `/blog/tag/sortear-times` | Rastreada sem indexação |
+| `/blog/tag/app-para-racha` | Rastreada sem indexação |
+| `/blog/site-para-racha` | Rastreada sem indexação |
+| `/blog/tag/patrocinio-para-racha?tag=copa-do-mundo-no-racha` | Alternativa canônica |
+| `/blog/tag/site-publico-do-racha?tag=comercio-local` | Alternativa canônica |
+| `/pt` | Redirecionamento |
+| `/blog/tag/pagamento-de-pelada` | Canonical escolhido pelo Google diferente |
+| `/blog/tag/site-publico-do-racha` | Canonical escolhido pelo Google diferente |
+
+## Revisões e verificações adicionais
+
+Os três CSS referenciados pelo HTML atual de vitrine e quintasemlei responderam 200 com cache immutable. A revisão identificou a fonte local de demonstração da vitrine: o seed e a verificação de existência preservam seus resolvedores existentes. Falhas isoladas do seed não derrubam a página; o cliente mantém sua interface de erro e nova consulta. A classificação dos times usa uma normalização de período compartilhada entre servidor e cliente, preservando a temporada como padrão e os aliases existentes.

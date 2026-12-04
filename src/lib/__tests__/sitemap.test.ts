@@ -50,6 +50,8 @@ describe("sitemap tenant slugs", () => {
   it("não publica fallback quando o backend está indisponível", async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
     process.env.SITEMAP_PUBLIC_TENANT_SLUGS = "grupo-sem-validacao";
-    await expect(resolveSitemapTenantSlugs("https://api.example.test")).rejects.toThrow("indisponível");
+    await expect(resolveSitemapTenantSlugs("https://api.example.test")).rejects.toThrow(
+      "indisponível"
+    );
   });
 });

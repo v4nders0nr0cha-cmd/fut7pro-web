@@ -1,4 +1,5 @@
 "use client";
+import { normalizeTeamRankingPeriod as normalizePeriodo } from "@/lib/seo/public-ranking-period";
 
 import Head from "next/head";
 import { useState } from "react";
@@ -121,11 +122,4 @@ function parseYear(value: string | null) {
   return parsed;
 }
 
-function normalizePeriodo(value: string | null) {
-  if (!value) return "temporada";
-  const lower = value.toLowerCase();
-  if (lower === "anual" || lower === "year") return "temporada";
-  if (lower === "all" || lower === "historico") return "todas";
-  if (["q1", "q2", "q3", "temporada", "todas"].includes(lower)) return lower;
-  return "temporada";
-}
+

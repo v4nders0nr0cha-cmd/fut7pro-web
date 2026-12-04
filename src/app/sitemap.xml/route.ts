@@ -13,8 +13,14 @@ export async function GET() {
   const baseUrl = resolveAppBaseUrl();
   const apiBase = getApiBase();
   let tenantSlugs: string[];
-  try { tenantSlugs = await resolveSitemapTenantSlugs(apiBase); }
-  catch { return new Response("Sitemap temporariamente indisponível.", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "60" } }); }
+  try {
+    tenantSlugs = await resolveSitemapTenantSlugs(apiBase);
+  } catch {
+    return new Response("Sitemap temporariamente indisponível.", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+    });
+  }
 
   const indexEntries = tenantSlugs.map((slug) => ({
     loc: `${baseUrl}/sitemaps/${encodeURIComponent(slug)}.xml`,
