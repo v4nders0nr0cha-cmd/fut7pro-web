@@ -162,3 +162,21 @@ Os três CSS referenciados pelo HTML atual de vitrine e quintasemlei responderam
 O status 200 das páginas de grupos confirma a resposta pública, mas não comprova atividade, privacidade, finalidade de teste ou situação de remoção no banco. Os nomes não foram utilizados para inferir esses estados. A política nova usa atributos estruturais, existência e conteúdo; a classificação administrativa histórica desses grupos permanece pendente e nenhum dado pessoal foi consultado ou alterado.
 
 O workflow SEO public rendering passou no commit 108fb715e6c0bc3c6fc17f44697d18e6253094aa: build de produção, typecheck após geração dos tipos e teste HTTP real antes do streaming. O ajuste seguinte aplica a formatação exigida pelo repositório e remove a etapa temporária de diagnóstico de formatação. Os resultados finais de todos os workflows devem ser conferidos no head do PR, sem reutilizar o resultado de um commit anterior.
+
+## Estado dos grupos confirmado no Neon
+
+Consulta somente de leitura na branch production, limitada a existência, arquivamento, atributos SEO, contagens de atletas não bots/não arquivados e partidas não excluídas com ambos os placares. Nenhum dado financeiro, email ou outro dado pessoal foi selecionado. Os resultados são uma fotografia da consulta de 04/12/2026:
+
+- byd-sobral: existe, não arquivado, um atleta e zero partidas com placar.
+- cearafut7: existe, não arquivado, um atleta e zero partidas com placar.
+- crossfut7: existe, não arquivado, dois atletas e zero partidas com placar.
+- futlegends-br: existe, não arquivado, dois atletas e zero partidas com placar.
+- pelada-dos-amigos: existe, não arquivado, um atleta e zero partidas com placar.
+- quintasemlei: existe, não arquivado, 11 atletas e zero partidas com placar.
+- real-evolution: existe, não arquivado, um atleta e zero partidas com placar.
+- smoke-emb-2606041926: existe, não arquivado, um atleta e zero partidas com placar.
+- seu-racha: existe, não arquivado, 37 atletas e 61 partidas com placar.
+- vitrine: existe, não arquivado, 37 atletas e 42 partidas com placar no backend. O frontend preserva a demonstração local que já utiliza.
+- tenant-otp-1780341106354-8334: não existe no banco, coerente com as quatro respostas HTTP 404.
+
+Nenhum desses registros contém purpose/indexable em AboutPage.data.seo ou os flags de visibilidade pública reconhecidos pela política. Isso não comprova que todos sejam grupos de produção; a finalidade histórica continua dependendo de classificação administrativa. Pela regra de conteúdo, os oito grupos existentes sem partidas não são promovidos à indexação, mas suas páginas continuam disponíveis. Seu Racha e Vitrine atendem ao limiar estrutural de conteúdo. A ausência no banco não diferencia exclusão anterior de slug nunca criado; em ambos os casos o recurso atual é inexistente.
