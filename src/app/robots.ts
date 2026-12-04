@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/", "/api/public/"],
         disallow: [
           "/api",
+          "/admin",
           "/admin/login",
           "/superadmin",
           "/superadmin/login",
