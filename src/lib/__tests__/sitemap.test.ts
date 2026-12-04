@@ -28,13 +28,13 @@ describe("sitemap tenant slugs", () => {
     }
   });
 
-  it("rejeita slugs de QA na validacao de tenant", () => {
-    expect(isValidTenantSlug("qa-fluxo-01")).toBeNull();
+  it("valida sintaxe sem inferir finalidade pelo nome do grupo", () => {
+    expect(isValidTenantSlug("qa-fluxo-01")).toBe("qa-fluxo-01");
     expect(isValidTenantSlug("qa_pr66")).toBeNull();
     expect(isValidTenantSlug("sertao")).toBe("sertao");
   });
 
-  it("remove slugs de QA retornados pelo backend para o sitemap index", async () => {
+  it("preserva a elegibilidade estrutural retornada pelo backend", async () => {
     process.env.SITEMAP_BACKEND_SLUGS_ENDPOINT = "https://sitemap.example.test/slugs";
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -44,7 +44,7 @@ describe("sitemap tenant slugs", () => {
     }) as unknown as typeof fetch;
 
     const slugs = await resolveSitemapTenantSlugs("https://api.example.test");
-    expect(slugs).toEqual(["sertao", "nome-do-racha"]);
+    expect(slugs).toEqual(["sertao", "qa-fluxo-01", "nome-do-racha"]);
   });
 
   it("não publica fallback quando o backend está indisponível", async () => {

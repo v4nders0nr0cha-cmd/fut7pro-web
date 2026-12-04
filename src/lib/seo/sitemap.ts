@@ -15,7 +15,6 @@ type SitemapIndexEntry = {
 };
 
 const TENANT_SLUG_REGEX = /^[a-z0-9-]{3,30}$/;
-const QA_TENANT_SLUG_PREFIXES = ["qa-", "qa_"];
 
 function trimBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, "");
@@ -25,7 +24,6 @@ function normalizeTenantSlug(input?: string | null) {
   const slug = (input || "").trim().toLowerCase();
   if (!slug) return null;
   if (!TENANT_SLUG_REGEX.test(slug)) return null;
-  if (QA_TENANT_SLUG_PREFIXES.some((prefix) => slug.startsWith(prefix))) return null;
   if (resolvePublicTenantSlug(`/${slug}`) !== slug) return null;
   return slug;
 }
