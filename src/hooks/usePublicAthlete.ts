@@ -107,7 +107,7 @@ export function usePublicAthlete(options: {
     athlete: resolvedAthlete,
     conquistas: resolvedConquistas,
     slug: data?.slug ?? tenantSlug ?? "",
-    isLoading: isLoading || (isNotFound && isLoadingList),
+    isLoading: (isLoading && !data) || (isNotFound && isLoadingList && !listData),
     isError: Boolean(error) && !isNotFound,
     isNotFound,
     error: error instanceof Error && !isNotFound ? error.message : null,

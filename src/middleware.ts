@@ -1,3 +1,4 @@
+import { publicResourceStatus } from "@/lib/seo/public-preflight";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
@@ -117,6 +118,25 @@ export async function middleware(req: NextRequest) {
 
   let requestHeaders = new Headers(req.headers);
   const publicSlug = resolvePublicTenantSlug(pathname);
+  if (publicSlug && ["GET", "HEAD"].includes(req.method)) {
+    const status = await publicResourceStatus(publicSlug, pathname.slice(`/${publicSlug}`.length));
+    if (status !== 200) {
+      const title =
+        status === 404 ? "Página não encontrada" : "Página temporariamente indisponível";
+      const body = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | Fut7Pro</title></head><body style="background:#111;color:#eee;font-family:system-ui;padding:3rem;max-width:44rem;margin:auto"><main><h1>${title}</h1><p>${status === 404 ? "O grupo ou recurso solicitado não está disponível neste endereço." : "Não foi possível consultar o grupo agora. Tente novamente em instantes."}</p><a href="https://www.fut7pro.com.br/" style="color:#f5c542">Ir para o Fut7Pro</a></main></body></html>`;
+      return applyWebSecurityHeaders(
+        new NextResponse(req.method === "HEAD" ? null : body, {
+          status,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            ...(status === 404 ? { "X-Robots-Tag": "noindex, follow" } : { "Retry-After": "60" }),
+          },
+        }),
+        csp
+      );
+    }
+  }
   if (publicSlug) {
     requestHeaders.set("x-public-tenant-slug", publicSlug);
   }
