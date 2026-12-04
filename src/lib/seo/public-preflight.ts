@@ -1,4 +1,8 @@
-import { isPublicVitrineSlug, getVitrineAthleteResponse, getVitrineTorneioResponse } from "@/lib/public-vitrine-demo";
+import {
+  isPublicVitrineSlug,
+  getVitrineAthleteResponse,
+  getVitrineTorneioResponse,
+} from "@/lib/public-vitrine-demo";
 import { getApiBase } from "@/lib/get-api-base";
 
 export async function publicResourceStatus(
@@ -15,8 +19,10 @@ export async function publicResourceStatus(
     const athlete = relativePath.match(/^\/atletas\/([^/]+)(?:\/(historico|conquistas))?$/);
     const tournament = relativePath.match(/^\/grandes-torneios\/([^/]+)$/);
     if (isPublicVitrineSlug(slug)) {
-      if (athlete) return getVitrineAthleteResponse(decodeURIComponent(athlete[1])).athlete ? 200 : 404;
-      if (tournament) return getVitrineTorneioResponse(decodeURIComponent(tournament[1])) ? 200 : 404;
+      if (athlete)
+        return getVitrineAthleteResponse(decodeURIComponent(athlete[1])).athlete ? 200 : 404;
+      if (tournament)
+        return getVitrineTorneioResponse(decodeURIComponent(tournament[1])) ? 200 : 404;
       return 200;
     }
     const params = new URLSearchParams();

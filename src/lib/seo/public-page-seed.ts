@@ -43,10 +43,18 @@ export async function publicPageSeed(
       "/estatisticas/ranking-quadrimestral",
       "/estatisticas/ranking-anual",
     ].includes(path);
-    const annual = isTeamRanking ? teamPeriod === "temporada" : path.endsWith("ranking-anual") || (!fixed && ((validYear && !periodParam) || ["temporada", "anual", "year"].includes(periodParam || "")));
-    const all = isTeamRanking ? teamPeriod === "todas" : !fixed && ["todas", "all"].includes(periodParam || "");
+    const annual = isTeamRanking
+      ? teamPeriod === "temporada"
+      : path.endsWith("ranking-anual") ||
+        (!fixed &&
+          ((validYear && !periodParam) ||
+            ["temporada", "anual", "year"].includes(periodParam || "")));
+    const all = isTeamRanking
+      ? teamPeriod === "todas"
+      : !fixed && ["todas", "all"].includes(periodParam || "");
     const quarterPeriod = isTeamRanking ? teamPeriod : periodParam;
-    const quarter = !fixed && ["q2", "q3"].includes(quarterPeriod || "") ? Number(quarterPeriod!.slice(1)) : 1;
+    const quarter =
+      !fixed && ["q2", "q3"].includes(quarterPeriod || "") ? Number(quarterPeriod!.slice(1)) : 1;
     const position = (
       {
         atacantes: "atacante",

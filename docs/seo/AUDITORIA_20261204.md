@@ -4,11 +4,11 @@ Continuação da investigação existente. Fontes: Search Console/LoomaScale, in
 
 ## Cobertura e motivos
 
-| Propriedade | Indexadas | Não indexadas |
-| --- | ---: | ---: |
-| https://www.fut7pro.com.br/ | 22 | 43 |
-| https://app.fut7pro.com.br/ | 165 | 604 |
-| sc-domain:fut7pro.com.br | Relatório agregado indisponível na integração | Não somar aos prefixos |
+| Propriedade                 |                                     Indexadas |          Não indexadas |
+| --------------------------- | --------------------------------------------: | ---------------------: |
+| https://www.fut7pro.com.br/ |                                            22 |                     43 |
+| https://app.fut7pro.com.br/ |                                           165 |                    604 |
+| sc-domain:fut7pro.com.br    | Relatório agregado indisponível na integração | Não somar aos prefixos |
 
 No site comercial (relatório de 29/11/2026): 26 detectadas sem indexação; 12 rastreadas sem indexação; duas alternativas canônicas; uma com redirecionamento; duas com canonical escolhido pelo Google diferente. As alternativas são variantes de tags com parâmetros. /pt redireciona para a raiz. Entre as rastreadas há um WOFF2, cuja exclusão como página é legítima. Os dois canonicals divergentes são /blog/tag/pagamento-de-pelada (Google escolheu /blog/tag/sistema-para-pelada) e /blog/tag/site-publico-do-racha (Google escolheu /blog/tag/app-para-racha). As tags têm sobreposição de conteúdo: não foi aplicado noindex indiscriminado para esconder esse diagnóstico.
 
@@ -37,10 +37,10 @@ Cloudflare: www e app são DNS-only; api usa proxy para Render. Não há cache d
 02/11–01/12/2026 versus 03/10–01/11/2026, datas do Search Console:
 
 | Propriedade | Cliques atual/anterior | Impressões atual/anterior | Posição atual/anterior |
-| --- | ---: | ---: | ---: |
-| www | 37 / 28 | 1.433 / 1.147 | 6,7 / 7,4 |
-| app | 1 / 1 | 36 / 68 | 11,4 / 12,2 |
-| domínio | 38 / 29 | 1.469 / 1.215 | 6,9 / 7,7 |
+| ----------- | ---------------------: | ------------------------: | ---------------------: |
+| www         |                37 / 28 |             1.433 / 1.147 |              6,7 / 7,4 |
+| app         |                  1 / 1 |                   36 / 68 |            11,4 / 12,2 |
+| domínio     |                38 / 29 |             1.469 / 1.215 |              6,9 / 7,7 |
 
 Os números de domínio incluem os prefixos. Site comercial: nenhum problema de segurança ou ação manual observado; relatório HTTPS com 14 URLs HTTPS e zero não HTTPS; Core Web Vitals com dados de campo insuficientes. Links: 504 internos e nenhum externo informado no relatório, sem inferir inexistência absoluta de backlinks. Quatro sitemaps comerciais e um do app sem erros ou avisos de envio. O sitemap do app registrava 345 URLs; o índice público atual anuncia vitrine e seu-racha. As datas e conceitos são diferentes.
 
@@ -58,95 +58,107 @@ Após publicar: repetir as 36 requisições, conferir 404 de recursos inexistent
 
 Prefixo: https://app.fut7pro.com.br. Quatro URLs do tenant temporário já respondiam 404; as outras 32 respondiam 200.
 
-| Caminho | HTTP | Observação |
-| --- | ---: | --- |
-| `/quintasemlei/atletas/diego/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/quintasemlei/atletas/balbuena/conquistas` | 200 | Atleta existe com zero títulos; excluir do sitemap |
-| `/quintasemlei/atletas/gabriel/conquistas` | 200 | Atleta existe com zero títulos; excluir do sitemap |
-| `/quintasemlei/atletas/balbuena/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/quintasemlei/os-campeoes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/crossfut7/atletas/vanderson/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/cearafut7/estatisticas/melhores-por-posicao/atacantes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/pelada-dos-amigos/estatisticas/ranking-geral` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/smoke-emb-2606041926/estatisticas/artilheiros` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/pelada-dos-amigos/estatisticas/artilheiros` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/crossfut7/estatisticas/melhores-por-posicao/atacantes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/pelada-dos-amigos/estatisticas/melhores-por-posicao/zagueiros` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/atletas/anderson` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/real-evolution/atletas/luffy51628/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/real-evolution/estatisticas/ranking-quadrimestral` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/vitrine/atletas/smoke-4/conquistas` | 200 | API do atleta retorna 404, HTML 200; corrigido pelo preflight |
-| `/real-evolution/os-campeoes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/partidas/times-do-dia` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/estatisticas/ranking-geral` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/atletas/anderson/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/futlegends-br/sobre-nos/prestacao-de-contas` | 200 | Página financeira; noindex |
-| `/byd-sobral/estatisticas/melhores-por-posicao/zagueiros` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/estatisticas/melhores-por-posicao/atacantes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/futlegends-br/atletas/oliveira/historico` | 200 | Atleta existe; histórico provisório com noindex |
-| `/futlegends-br/estatisticas/ranking-quadrimestral` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/byd-sobral/estatisticas/ranking-anual` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/zagueiros` | 404 | 404 real já confirmado; novo rastreamento necessário |
-| `/byd-sobral/os-campeoes` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/meias` | 404 | 404 real já confirmado; novo rastreamento necessário |
-| `/seu-racha/atletas/neymar` | 200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
-| `/estatisticas/classificacao-dos-times?year=2026` | 200 | Alias legado sem tenant explícito; noindex |
-| `/estatisticas/classificacao-dos-times` | 200 | Alias legado sem tenant explícito; noindex |
-| `/estatisticas/ranking-anual?year=2026` | 200 | Alias legado sem tenant explícito; noindex |
-| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/goleiros` | 404 | 404 real já confirmado; novo rastreamento necessário |
-| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/atacantes` | 404 | 404 real já confirmado; novo rastreamento necessário |
-| `/vitrine/atletas/kaique/historico` | 200 | API do atleta retorna 404, HTML 200; corrigido pelo preflight |
+| Caminho                                                                      | HTTP | Observação                                                                    |
+| ---------------------------------------------------------------------------- | ---: | ----------------------------------------------------------------------------- |
+| `/quintasemlei/atletas/diego/historico`                                      |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/quintasemlei/atletas/balbuena/conquistas`                                  |  200 | Atleta existe com zero títulos; excluir do sitemap                            |
+| `/quintasemlei/atletas/gabriel/conquistas`                                   |  200 | Atleta existe com zero títulos; excluir do sitemap                            |
+| `/quintasemlei/atletas/balbuena/historico`                                   |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/quintasemlei/os-campeoes`                                                  |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/crossfut7/atletas/vanderson/historico`                                     |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/cearafut7/estatisticas/melhores-por-posicao/atacantes`                     |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/pelada-dos-amigos/estatisticas/ranking-geral`                              |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/smoke-emb-2606041926/estatisticas/artilheiros`                             |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/pelada-dos-amigos/estatisticas/artilheiros`                                |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/crossfut7/estatisticas/melhores-por-posicao/atacantes`                     |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/pelada-dos-amigos/estatisticas/melhores-por-posicao/zagueiros`             |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/atletas/anderson`                                            |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/real-evolution/atletas/luffy51628/historico`                               |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/real-evolution/estatisticas/ranking-quadrimestral`                         |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/vitrine/atletas/smoke-4/conquistas`                                        |  200 | API do atleta retorna 404, HTML 200; corrigido pelo preflight                 |
+| `/real-evolution/os-campeoes`                                                |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/partidas/times-do-dia`                                       |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/estatisticas/ranking-geral`                                  |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/atletas/anderson/historico`                                  |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/futlegends-br/sobre-nos/prestacao-de-contas`                               |  200 | Página financeira; noindex                                                    |
+| `/byd-sobral/estatisticas/melhores-por-posicao/zagueiros`                    |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/estatisticas/melhores-por-posicao/atacantes`                 |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/futlegends-br/atletas/oliveira/historico`                                  |  200 | Atleta existe; histórico provisório com noindex                               |
+| `/futlegends-br/estatisticas/ranking-quadrimestral`                          |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/byd-sobral/estatisticas/ranking-anual`                                     |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/zagueiros` |  404 | 404 real já confirmado; novo rastreamento necessário                          |
+| `/byd-sobral/os-campeoes`                                                    |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/meias`     |  404 | 404 real já confirmado; novo rastreamento necessário                          |
+| `/seu-racha/atletas/neymar`                                                  |  200 | Página pública dinâmica; preservar existência e revisar conteúdo/HTML inicial |
+| `/estatisticas/classificacao-dos-times?year=2026`                            |  200 | Alias legado sem tenant explícito; noindex                                    |
+| `/estatisticas/classificacao-dos-times`                                      |  200 | Alias legado sem tenant explícito; noindex                                    |
+| `/estatisticas/ranking-anual?year=2026`                                      |  200 | Alias legado sem tenant explícito; noindex                                    |
+| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/goleiros`  |  404 | 404 real já confirmado; novo rastreamento necessário                          |
+| `/tenant-otp-1780341106354-8334/estatisticas/melhores-por-posicao/atacantes` |  404 | 404 real já confirmado; novo rastreamento necessário                          |
+| `/vitrine/atletas/kaique/historico`                                          |  200 | API do atleta retorna 404, HTML 200; corrigido pelo preflight                 |
 
 ## Relação das 43 URLs comerciais não indexadas
 
 Prefixo: https://www.fut7pro.com.br/. Categoria observada no relatório original de 29/11/2026; a inspeção individual pode refletir outra atualização do Google.
 
-| Caminho | Motivo original |
-| --- | --- |
-| `/blog/apps-para-organizar-pelada` | Detectada sem indexação |
-| `/blog/checklist-sorteio-times-futebol-7` | Detectada sem indexação |
-| `/blog/controle-financeiro-para-racha` | Detectada sem indexação |
-| `/blog/sorteio-inteligente-futebol7-times-equilibrados` | Detectada sem indexação |
-| `/contato` | Detectada sem indexação |
-| `/embaixadores` | Detectada sem indexação |
-| `/encontrar-racha` | Detectada sem indexação |
-| `/para-atletas` | Detectada sem indexação |
-| `/recursos/comunicacao-e-engajamento` | Detectada sem indexação |
-| `/recursos/conquistas-e-campeoes` | Detectada sem indexação |
-| `/recursos/gestao-de-atletas` | Detectada sem indexação |
-| `/recursos/grandes-torneios` | Detectada sem indexação |
-| `/recursos/integracoes` | Detectada sem indexação |
-| `/recursos/mensalistas` | Detectada sem indexação |
-| `/recursos/monetizacao-do-racha` | Detectada sem indexação |
-| `/recursos/multi-admin` | Detectada sem indexação |
-| `/recursos/partidas-e-resultados` | Detectada sem indexação |
-| `/recursos/patrocinios` | Detectada sem indexação |
-| `/recursos/perfil-do-atleta` | Detectada sem indexação |
-| `/recursos/placar-ao-vivo` | Detectada sem indexação |
-| `/recursos/prestacao-de-contas` | Detectada sem indexação |
-| `/recursos/rankings-estatisticas` | Detectada sem indexação |
-| `/recursos/relatorios` | Detectada sem indexação |
-| `/recursos/site-publico-do-racha` | Detectada sem indexação |
-| `/recursos/sorteio-inteligente` | Detectada sem indexação |
-| `/termos` | Detectada sem indexação |
-| `/blog/pelada-racha-baba-varzea-nomes-do-futebol-amador` | Rastreada sem indexação |
-| `/_next/static/media/4c9affa5bc8f420e-s.p.woff2` | Rastreada sem indexação |
-| `/blog/tag/futebol-7` | Rastreada sem indexação |
-| `/blog/tag/sistema-para-pelada` | Rastreada sem indexação |
-| `/blog/tag/futebol-entre-amigos` | Rastreada sem indexação |
-| `/blog/tag/ideias-para-movimentar-o-racha` | Rastreada sem indexação |
-| `/blog/mensalistas-no-racha` | Rastreada sem indexação |
-| `/blog/copa-do-mundo-no-racha` | Rastreada sem indexação |
-| `/blog/app-para-organizar-pelada-e-racha` | Rastreada sem indexação |
-| `/blog/tag/sortear-times` | Rastreada sem indexação |
-| `/blog/tag/app-para-racha` | Rastreada sem indexação |
-| `/blog/site-para-racha` | Rastreada sem indexação |
-| `/blog/tag/patrocinio-para-racha?tag=copa-do-mundo-no-racha` | Alternativa canônica |
-| `/blog/tag/site-publico-do-racha?tag=comercio-local` | Alternativa canônica |
-| `/pt` | Redirecionamento |
-| `/blog/tag/pagamento-de-pelada` | Canonical escolhido pelo Google diferente |
-| `/blog/tag/site-publico-do-racha` | Canonical escolhido pelo Google diferente |
+| Caminho                                                      | Motivo original                           |
+| ------------------------------------------------------------ | ----------------------------------------- |
+| `/blog/apps-para-organizar-pelada`                           | Detectada sem indexação                   |
+| `/blog/checklist-sorteio-times-futebol-7`                    | Detectada sem indexação                   |
+| `/blog/controle-financeiro-para-racha`                       | Detectada sem indexação                   |
+| `/blog/sorteio-inteligente-futebol7-times-equilibrados`      | Detectada sem indexação                   |
+| `/contato`                                                   | Detectada sem indexação                   |
+| `/embaixadores`                                              | Detectada sem indexação                   |
+| `/encontrar-racha`                                           | Detectada sem indexação                   |
+| `/para-atletas`                                              | Detectada sem indexação                   |
+| `/recursos/comunicacao-e-engajamento`                        | Detectada sem indexação                   |
+| `/recursos/conquistas-e-campeoes`                            | Detectada sem indexação                   |
+| `/recursos/gestao-de-atletas`                                | Detectada sem indexação                   |
+| `/recursos/grandes-torneios`                                 | Detectada sem indexação                   |
+| `/recursos/integracoes`                                      | Detectada sem indexação                   |
+| `/recursos/mensalistas`                                      | Detectada sem indexação                   |
+| `/recursos/monetizacao-do-racha`                             | Detectada sem indexação                   |
+| `/recursos/multi-admin`                                      | Detectada sem indexação                   |
+| `/recursos/partidas-e-resultados`                            | Detectada sem indexação                   |
+| `/recursos/patrocinios`                                      | Detectada sem indexação                   |
+| `/recursos/perfil-do-atleta`                                 | Detectada sem indexação                   |
+| `/recursos/placar-ao-vivo`                                   | Detectada sem indexação                   |
+| `/recursos/prestacao-de-contas`                              | Detectada sem indexação                   |
+| `/recursos/rankings-estatisticas`                            | Detectada sem indexação                   |
+| `/recursos/relatorios`                                       | Detectada sem indexação                   |
+| `/recursos/site-publico-do-racha`                            | Detectada sem indexação                   |
+| `/recursos/sorteio-inteligente`                              | Detectada sem indexação                   |
+| `/termos`                                                    | Detectada sem indexação                   |
+| `/blog/pelada-racha-baba-varzea-nomes-do-futebol-amador`     | Rastreada sem indexação                   |
+| `/_next/static/media/4c9affa5bc8f420e-s.p.woff2`             | Rastreada sem indexação                   |
+| `/blog/tag/futebol-7`                                        | Rastreada sem indexação                   |
+| `/blog/tag/sistema-para-pelada`                              | Rastreada sem indexação                   |
+| `/blog/tag/futebol-entre-amigos`                             | Rastreada sem indexação                   |
+| `/blog/tag/ideias-para-movimentar-o-racha`                   | Rastreada sem indexação                   |
+| `/blog/mensalistas-no-racha`                                 | Rastreada sem indexação                   |
+| `/blog/copa-do-mundo-no-racha`                               | Rastreada sem indexação                   |
+| `/blog/app-para-organizar-pelada-e-racha`                    | Rastreada sem indexação                   |
+| `/blog/tag/sortear-times`                                    | Rastreada sem indexação                   |
+| `/blog/tag/app-para-racha`                                   | Rastreada sem indexação                   |
+| `/blog/site-para-racha`                                      | Rastreada sem indexação                   |
+| `/blog/tag/patrocinio-para-racha?tag=copa-do-mundo-no-racha` | Alternativa canônica                      |
+| `/blog/tag/site-publico-do-racha?tag=comercio-local`         | Alternativa canônica                      |
+| `/pt`                                                        | Redirecionamento                          |
+| `/blog/tag/pagamento-de-pelada`                              | Canonical escolhido pelo Google diferente |
+| `/blog/tag/site-publico-do-racha`                            | Canonical escolhido pelo Google diferente |
 
 ## Revisões e verificações adicionais
 
 Os três CSS referenciados pelo HTML atual de vitrine e quintasemlei responderam 200 com cache immutable. A revisão identificou a fonte local de demonstração da vitrine: o seed e a verificação de existência preservam seus resolvedores existentes. Falhas isoladas do seed não derrubam a página; o cliente mantém sua interface de erro e nova consulta. A classificação dos times usa uma normalização de período compartilhada entre servidor e cliente, preservando a temporada como padrão e os aliases existentes.
+
+## Classificação dos motivos e limites da evidência
+
+- Exclusão legítima: login/admin, variantes com canonical correto, redirecionamentos intencionais, recursos estáticos tratados como páginas e recursos efetivamente removidos com HTTP 404.
+- Problema técnico confirmado: HTML 200 para atletas ausentes; conteúdo público relevante entregue somente após JavaScript; divergência de listas e lastmod artificial; elegibilidade do sitemap baseada em assinatura e diferente da metadata.
+- Possível problema que exige investigação: páginas públicas 200 com conteúdo insuficiente, classificação estrutural dos grupos antigos e qualquer recurso de build antigo ainda apontado por HTML em cache fora da amostra verificada.
+- Situação dependente do Google: URLs válidas detectadas/rastreadas sem indexação, escolha de canonical entre arquivos de tags semelhantes, atualização das 36 ocorrências após novo rastreamento.
+- Informação indisponível pela integração: os relatórios agregados e de interface enumerados acima. Não foram inferidos zeros nem somados dados sobrepostos.
+
+O status 200 das páginas de grupos confirma a resposta pública, mas não comprova atividade, privacidade, finalidade de teste ou situação de remoção no banco. Os nomes não foram utilizados para inferir esses estados. A política nova usa atributos estruturais, existência e conteúdo; a classificação administrativa histórica desses grupos permanece pendente e nenhum dado pessoal foi consultado ou alterado.
+
+O workflow SEO public rendering passou no commit 108fb715e6c0bc3c6fc17f44697d18e6253094aa: build de produção, typecheck após geração dos tipos e teste HTTP real antes do streaming. O ajuste seguinte aplica a formatação exigida pelo repositório e remove a etapa temporária de diagnóstico de formatação. Os resultados finais de todos os workflows devem ser conferidos no head do PR, sem reutilizar o resultado de um commit anterior.

@@ -25,17 +25,6 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Report formatting for review
-        env:
-          SEO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          import fs from 'node:fs';
-          import prettier from 'prettier';
-          const paths=execFileSync('git',['diff','--name-only',process.env.SEO_BASE_SHA+'...HEAD'],{encoding:'utf8'}).trim().split('\n').filter(p=>/\.(tsx?|[cm]?js|json|md|ya?ml)$/.test(p));
-          for(const p of paths){const text=fs.readFileSync(p,'utf8');const config=await prettier.resolveConfig(p);const content=await prettier.format(text,{...config,filepath:p});if(content!==text)console.log('SEO_FORMAT_FILE='+JSON.stringify({path:p,content}));}
-          JS
       - run: pnpm run prisma:generate
       - run: pnpm run build
       - run: pnpm run type-check

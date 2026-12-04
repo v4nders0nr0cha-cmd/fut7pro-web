@@ -121,5 +121,3 @@ function parseYear(value: string | null) {
   if (!Number.isFinite(parsed)) return null;
   return parsed;
 }
-
-
