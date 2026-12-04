@@ -1,3 +1,4 @@
+import { loadTenantIndexingPolicy, isTenantPathIndexable } from "@/lib/seo/tenant-indexing";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -90,7 +91,8 @@ export async function generateMetadata({
   const pageSeo = resolvePublicPageSeo(canonicalPath, tenantName);
   const title = pageSeo.title;
   const description = pageSeo.description;
-  const shouldIndex = !pageSeo.noindex;
+  const policy = await loadTenantIndexingPolicy(slug);
+  const shouldIndex = Boolean(tenant) && !pageSeo.noindex && isTenantPathIndexable(policy, canonicalPath);
 
   return {
     title: {

@@ -14,49 +14,8 @@ type SitemapIndexEntry = {
   lastmod?: string;
 };
 
-type TenantPathEntry = {
-  path: string;
-  changefreq: ChangeFrequency;
-  priority: number;
-};
-
-const FALLBACK_TENANT_SLUG = "vitrine";
 const TENANT_SLUG_REGEX = /^[a-z0-9-]{3,30}$/;
-const MAX_ATHLETE_SLUGS = 300;
-const MAX_TOURNAMENT_SLUGS = 200;
 const QA_TENANT_SLUG_PREFIXES = ["qa-", "qa_"];
-
-const TENANT_STATIC_PATHS: TenantPathEntry[] = [
-  { path: "", changefreq: "daily", priority: 1.0 },
-  { path: "/partidas", changefreq: "daily", priority: 0.9 },
-  { path: "/partidas/historico", changefreq: "daily", priority: 0.9 },
-  { path: "/partidas/times-do-dia", changefreq: "daily", priority: 0.9 },
-  { path: "/estatisticas", changefreq: "daily", priority: 0.9 },
-  { path: "/estatisticas/ranking-geral", changefreq: "daily", priority: 0.9 },
-  { path: "/estatisticas/ranking-quadrimestral", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/ranking-anual", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/artilheiros", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/assistencias", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/classificacao-dos-times", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/melhores-por-posicao", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/melhores-por-posicao/atacantes", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/melhores-por-posicao/meias", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/melhores-por-posicao/zagueiros", changefreq: "weekly", priority: 0.8 },
-  { path: "/estatisticas/melhores-por-posicao/goleiros", changefreq: "weekly", priority: 0.8 },
-  { path: "/os-campeoes", changefreq: "weekly", priority: 0.9 },
-  { path: "/atletas", changefreq: "weekly", priority: 0.8 },
-  { path: "/grandes-torneios", changefreq: "weekly", priority: 0.8 },
-  { path: "/sorteio-inteligente", changefreq: "weekly", priority: 0.7 },
-  { path: "/sobre-nos", changefreq: "monthly", priority: 0.7 },
-  { path: "/sobre-nos/nossa-historia", changefreq: "monthly", priority: 0.6 },
-  { path: "/sobre-nos/estatuto", changefreq: "monthly", priority: 0.6 },
-  { path: "/sobre-nos/aniversariantes", changefreq: "weekly", priority: 0.6 },
-  { path: "/sobre-nos/nossos-parceiros", changefreq: "weekly", priority: 0.7 },
-  { path: "/sobre-nos/prestacao-de-contas", changefreq: "monthly", priority: 0.6 },
-  { path: "/contato", changefreq: "monthly", priority: 0.5 },
-  { path: "/privacidade", changefreq: "monthly", priority: 0.4 },
-  { path: "/termos", changefreq: "monthly", priority: 0.4 },
-];
 
 function trimBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, "");
@@ -78,27 +37,8 @@ function normalizePathSegment(input?: string | null) {
   return segment;
 }
 
-function parseCsv(raw?: string | null) {
-  if (!raw) return [];
-  return raw
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 function dedupeSlugs(slugs: string[]) {
-  const unique = new Set<string>();
-  for (const slug of slugs) {
-    const normalized = normalizeTenantSlug(slug);
-    if (normalized) unique.add(normalized);
-  }
-  return Array.from(unique);
-}
-
-function collectConfiguredTenantSlugs() {
-  const manualVars = [process.env.SITEMAP_PUBLIC_TENANT_SLUGS, process.env.SITEMAP_TENANT_SLUGS];
-  const fromCsv = manualVars.flatMap((value) => parseCsv(value));
-  return dedupeSlugs(fromCsv);
+  return Array.from(new Set(slugs.map(normalizeTenantSlug).filter((slug): slug is string => Boolean(slug))));
 }
 
 function extractSlugCandidatesFromArray(payload: unknown): string[] {
@@ -146,10 +86,14 @@ async function fetchTenantSlugsFromBackend(
   const endpoint = customEndpoint || `${trimBaseUrl(apiBase)}/public/sitemap/slugs`;
 
   try {
-    const response = await fetch(endpoint, { cache: "no-store" });
+    const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) return { ok: false, slugs: [] };
     const payload = (await response.json().catch(() => null)) as unknown;
     if (!payload) return { ok: false, slugs: [] };
+    if (!Array.isArray(payload) && !(typeof payload === "object" &&
+      (Array.isArray((payload as { results?: unknown }).results) || Array.isArray((payload as { slugs?: unknown }).slugs)))) {
+      return { ok: false, slugs: [] };
+    }
     return { ok: true, slugs: dedupeSlugs(extractSlugCandidates(payload)) };
   } catch {
     return { ok: false, slugs: [] };
@@ -177,7 +121,7 @@ async function fetchAthletePaths(apiBase: string, slug: string) {
 
   try {
     const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) return paths;
+    if (!response.ok) throw new Error("Atletas temporariamente indisponíveis.");
 
     const payload = (await response.json().catch(() => null)) as {
       results?: Array<{ slug?: string | null }>;
@@ -190,40 +134,12 @@ async function fetchAthletePaths(apiBase: string, slug: string) {
 
       const encodedAthleteSlug = encodeURIComponent(athleteSlug);
       paths.add(`/atletas/${encodedAthleteSlug}`);
-      paths.add(`/atletas/${encodedAthleteSlug}/historico`);
-      paths.add(`/atletas/${encodedAthleteSlug}/conquistas`);
 
-      if (paths.size >= MAX_ATHLETE_SLUGS * 3) break;
+
+
     }
-  } catch {
-    return paths;
-  }
-
-  return paths;
-}
-
-async function fetchTournamentPaths(apiBase: string, slug: string) {
-  const url = `${trimBaseUrl(apiBase)}/public/${encodeURIComponent(slug)}/torneios`;
-  const paths = new Set<string>();
-
-  try {
-    const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) return paths;
-
-    const payload = (await response.json().catch(() => null)) as {
-      results?: Array<{ slug?: string | null }>;
-    } | null;
-    const tournaments = Array.isArray(payload?.results) ? payload.results : [];
-
-    for (const tournament of tournaments) {
-      const tournamentSlug = normalizePathSegment(tournament?.slug);
-      if (!tournamentSlug) continue;
-
-      paths.add(`/grandes-torneios/${encodeURIComponent(tournamentSlug)}`);
-      if (paths.size >= MAX_TOURNAMENT_SLUGS) break;
-    }
-  } catch {
-    return paths;
+  } catch (error) {
+    throw error;
   }
 
   return paths;
@@ -240,53 +156,31 @@ export function isValidTenantSlug(slug?: string | null) {
 
 export async function resolveSitemapTenantSlugs(apiBase: string) {
   const backend = await fetchTenantSlugsFromBackend(apiBase);
-  if (backend.ok) return backend.slugs;
-
-  const configured = collectConfiguredTenantSlugs();
-  if (configured.length > 0) return configured;
-
-  const fallback = normalizeTenantSlug(FALLBACK_TENANT_SLUG);
-  return fallback ? [fallback] : [];
+  if (!backend.ok) throw new Error("Lista de grupos temporariamente indisponível.");
+  return backend.slugs;
 }
 
 export async function resolveTenantSitemapEntries(baseUrl: string, apiBase: string, slug: string) {
-  const nowIso = new Date().toISOString();
-  const entries: SitemapUrlEntry[] = TENANT_STATIC_PATHS.map((item) => ({
-    loc: createSitemapUrl(baseUrl, slug, item.path),
-    changefreq: item.changefreq,
-    priority: item.priority,
-    lastmod: nowIso,
-  }));
-
-  const [athletePaths, tournamentPaths] = await Promise.all([
-    fetchAthletePaths(apiBase, slug),
-    fetchTournamentPaths(apiBase, slug),
-  ]);
-
-  for (const path of athletePaths) {
-    entries.push({
-      loc: createSitemapUrl(baseUrl, slug, path),
-      changefreq: "weekly",
-      priority: 0.6,
-      lastmod: nowIso,
-    });
+  const response = await fetch(`${trimBaseUrl(apiBase)}/public/${encodeURIComponent(slug)}/seo`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Política pública temporariamente indisponível.");
+  const policy = await response.json() as { slug?: string; indexable?: boolean; paths?: string[] };
+  if (policy.slug !== slug || typeof policy.indexable !== "boolean" || !Array.isArray(policy.paths)) {
+    throw new Error("Política pública inválida.");
   }
-
-  for (const path of tournamentPaths) {
-    entries.push({
-      loc: createSitemapUrl(baseUrl, slug, path),
-      changefreq: "weekly",
-      priority: 0.7,
-      lastmod: nowIso,
-    });
+  if (!policy.indexable) return [];
+  const entries: SitemapUrlEntry[] = policy.paths.filter(path =>
+    path === "" || /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path)
+  ).map(path => ({ loc: createSitemapUrl(baseUrl, slug, path) }));
+  if (policy.paths.includes("/atletas")) {
+    for (const path of await fetchAthletePaths(apiBase, slug)) {
+      entries.push({ loc: createSitemapUrl(baseUrl, slug, path) });
+    }
   }
-
-  const uniqueByLoc = new Map<string, SitemapUrlEntry>();
-  for (const entry of entries) {
-    uniqueByLoc.set(entry.loc, entry);
-  }
-
-  return Array.from(uniqueByLoc.values());
+  return Array.from(new Map(entries.map(entry => [entry.loc, entry])).values());
 }
 
 export function renderSitemapIndexXml(entries: SitemapIndexEntry[]) {

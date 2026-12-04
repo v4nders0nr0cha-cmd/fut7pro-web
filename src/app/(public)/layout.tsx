@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     "torneio de futebol",
     "classificação de times",
   ],
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: true },
   alternates: {
     canonical: "https://app.fut7pro.com.br",
   },

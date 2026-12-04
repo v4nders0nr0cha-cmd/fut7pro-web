@@ -47,12 +47,9 @@ describe("sitemap tenant slugs", () => {
     expect(slugs).toEqual(["sertao", "nome-do-racha"]);
   });
 
-  it("remove slugs de QA configurados em variavel manual", async () => {
-    delete process.env.SITEMAP_BACKEND_SLUGS_ENDPOINT;
-    process.env.SITEMAP_PUBLIC_TENANT_SLUGS = "sertao, qa-fluxo-01, qa_pr66, nome-do-racha";
+  it("não publica fallback quando o backend está indisponível", async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
-
-    const slugs = await resolveSitemapTenantSlugs("https://api.example.test");
-    expect(slugs).toEqual(["sertao", "nome-do-racha"]);
+    process.env.SITEMAP_PUBLIC_TENANT_SLUGS = "grupo-sem-validacao";
+    await expect(resolveSitemapTenantSlugs("https://api.example.test")).rejects.toThrow("indisponível");
   });
 });
