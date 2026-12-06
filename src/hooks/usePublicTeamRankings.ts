@@ -123,8 +123,8 @@ export function usePublicTeamRankings(options: UsePublicTeamRankingsOptions = {}
     posicao: index + 1,
   }));
 
-  const shouldWaitTeams = shouldFetch && !rankingResults.length && teamsLoading;
-  const loading = shouldFetch ? isLoading || shouldWaitTeams : false;
+  const shouldWaitTeams = shouldFetch && !rankingResults.length && teamsLoading && !teamsData;
+  const loading = shouldFetch ? (isLoading && !data) || shouldWaitTeams : false;
 
   return {
     teams: mergedTeams,

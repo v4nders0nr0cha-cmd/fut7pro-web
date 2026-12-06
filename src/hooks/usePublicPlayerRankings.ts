@@ -183,8 +183,9 @@ export function usePublicPlayerRankings(options: UsePublicPlayerRankingsOptions)
 
   const mergedRankings = [...normalizedRankings, ...zeroEntries];
   const limitedRankings = options.limit ? mergedRankings.slice(0, options.limit) : mergedRankings;
-  const shouldWaitAthletes = shouldFetch && !rankingResults.length && athletesLoading;
-  const loading = shouldFetch ? isLoading || shouldWaitAthletes : false;
+  const shouldWaitAthletes =
+    shouldFetch && !rankingResults.length && athletesLoading && !athletesData;
+  const loading = shouldFetch ? (isLoading && !data) || shouldWaitAthletes : false;
 
   return {
     rankings: limitedRankings,
