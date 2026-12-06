@@ -59,6 +59,25 @@ const server = http.createServer(async (req, res) => {
   console.error(`[fixture] ${req.method} ${url.pathname}`);
   if (url.pathname === "/health") return send(res, 200, { fixture: true });
 
+  // Contratos públicos usados também pelo middleware e metadata no servidor.
+  const publicRoute = url.pathname.match(/^\/public\/([^/]+)\/(tenant|seo|seo-resource)$/);
+  if (publicRoute && req.method === "GET") {
+    const [, slug, resource] = publicRoute;
+    const knownTenant = slug === tenant.slug;
+    if (resource === "seo-resource") {
+      const hasResource = url.searchParams.has("athlete") || url.searchParams.has("tournament");
+      return send(res, 200, { exists: knownTenant && !hasResource });
+    }
+    if (!knownTenant) return send(res, 404, { message: "Grupo de fixture inexistente" });
+    if (resource === "tenant") return send(res, 200, { ...tenant, themeKey: "default" });
+    return send(res, 200, {
+      slug: tenant.slug,
+      indexable: false,
+      reason: "insufficient_content",
+      paths: [],
+    });
+  }
+
   if (url.pathname === "/auth/login" && req.method === "POST") {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -181,8 +200,6 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/admin/mensalistas/requests/count") {
     return send(res, 200, { total: 1 });
   }
-  if (url.pathname === `/public/${tenant.slug}/tenant`)
-    return send(res, 200, { themeKey: "default" });
   return send(res, 404, { message: `Fixture sem contrato: ${req.method} ${url.pathname}` });
 });
 
