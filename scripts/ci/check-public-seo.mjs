@@ -111,6 +111,12 @@ try {
   assert.equal(allowed("/api/admin/atletas"), false);
   assert.equal(allowed("/api/auth/session"), false);
   assert.equal(allowed("/_next/static/css/atual.css"), true);
+  const root = await fetch("http://127.0.0.1:3100/", { redirect: "manual" });
+  assert.equal(root.status, 308);
+  assert.equal(
+    new URL(root.headers.get("location"), root.url).href,
+    "http://127.0.0.1:3100/seu-racha"
+  );
   const publicApi = await get("/api/public/grupo-integracao/athletes");
   assert.equal(publicApi.status, 200);
   assert.match(publicApi.headers.get("x-robots-tag"), /noindex/);
