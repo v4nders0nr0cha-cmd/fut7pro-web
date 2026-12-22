@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RefreshCw, LayoutDashboard, Gift, ReceiptText, Layers } from "lucide-react";
 import { type ReactNode } from "react";
@@ -36,10 +35,10 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
       <nav className={s.nav} aria-label="Central de Assinatura">
         {sections.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
+          <a key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
             <Icon size={16} aria-hidden="true" />
             {label}
-          </Link>
+          </a>
         ))}
       </nav>
       {c.actionError && !c.dialog && <Notice error>{c.actionError}</Notice>}
