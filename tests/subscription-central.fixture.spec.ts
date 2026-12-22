@@ -10,11 +10,13 @@ for (const width of [1280, 768, 390, 320]) {
     page.on("request", r=>{if(r.url().includes("/admin/assinatura")) console.log("DIAG req",new URL(r.url()).pathname)});
     page.on("response", r=>{if(r.url().includes("/admin/assinatura")) console.log("DIAG res",r.status(),new URL(r.url()).pathname)});
     page.on("framenavigated", f=>console.log("DIAG nav",f.url().split("?")[0]));
+    page.on("requestfailed",r=>{if(r.url().includes("/admin/assinatura"))console.log("DIAG failed",new URL(r.url()).pathname,r.failure()?.errorText)});
     await page.addInitScript(()=>{
-      for (const ev of ["pointerdown","pointerup","click","focusin"]) {
+      window.addEventListener("resize",()=>{ if(location.pathname==="/admin/assinatura") console.log("DIAG resize",innerWidth,innerHeight,document.documentElement.scrollWidth); });
+      for (const ev of ["pointerdown","pointerup","click","focusin","mousedown","mouseup","pointercancel"]) {
         window.addEventListener(ev,e=>{
           const a=(e.target as Element)?.closest?.("a");
-          if(!a?.pathname.includes("/assinatura"))return;
+          if(!a?.pathname.includes("/assinatura")){ if(location.pathname==="/admin/assinatura") console.log("DIAG other",ev,(e.target as Element)?.tagName); return; }
           console.log("DIAG event",ev,a.pathname,JSON.stringify(a.getBoundingClientRect()),document.documentElement.scrollWidth);
           setTimeout(()=>console.log("DIAG final",ev,e.defaultPrevented,location.pathname),0);
         },true)
