@@ -150,7 +150,10 @@ export async function middleware(req: NextRequest) {
     },
   });
 
-  // Aplicar X-Robots-Tag apenas em rotas privadas (não em APIs públicas)
+  if (publicSlug === "vitrine") {
+    res.headers.set("X-Robots-Tag", "noindex, follow");
+  }
+
   if (pathname.startsWith("/admin") || pathname.startsWith("/superadmin") || adminMatch) {
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
   }

@@ -107,8 +107,8 @@ jobs:
       - name: Setup environment
         run: |
           cp env.example .env.local
-          echo "NEXT_PUBLIC_API_URL=https://api-staging.fut7pro.com" >> .env.local
-          echo "NEXT_PUBLIC_APP_URL=https://staging.fut7pro.com" >> .env.local
+          echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:4000" >> .env.local
+          echo "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000" >> .env.local
 
       - name: Build application
         env:
@@ -152,7 +152,7 @@ jobs:
       - name: Setup environment
         run: |
           cp env.example .env.local
-          echo "NEXT_PUBLIC_API_URL=https://api-staging.fut7pro.com" >> .env.local
+          echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:4000" >> .env.local
 
       - name: Analyze bundle
         env:
@@ -300,8 +300,8 @@ jobs:
       - name: Setup environment
         run: |
           cp env.example .env.local
-          echo "NEXT_PUBLIC_API_URL=https://api-staging.fut7pro.com" >> .env.local
-          echo "NEXT_PUBLIC_APP_URL=https://staging.fut7pro.com" >> .env.local
+          echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:4000" >> .env.local
+          echo "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000" >> .env.local
 
       - name: Build for preview
         env:

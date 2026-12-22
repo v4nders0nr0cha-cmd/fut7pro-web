@@ -6,6 +6,7 @@ export type TenantIndexingPolicy = { slug: string; indexable: boolean; paths: st
 export const loadTenantIndexingPolicy = cache(
   async (slug: string): Promise<TenantIndexingPolicy> => {
     const unavailable = { slug, indexable: false, paths: [] };
+    if (slug.toLowerCase() === "vitrine") return unavailable;
     try {
       const response = await fetch(`${getApiBase()}/public/${encodeURIComponent(slug)}/seo`, {
         cache: "no-store",
