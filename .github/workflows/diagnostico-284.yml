@@ -18,34 +18,109 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Dependências
+      - name: Resolução isolada
         run: |
-          for dep in zod deepmerge-ts @prisma/config prisma; do echo "Versao $dep $(npm view $dep version)"; done
-          for dep in @prisma/config@6.17.1 @prisma/config@6.19.0 @prisma/config@6.19.3 @prisma/config@latest; do echo "Prisma $dep $(npm view $dep dependencies.deepmerge-ts)"; done
-          npm view @prisma/config versions --json | node -e "console.log(JSON.parse(require('fs').readFileSync(0)).filter(v=>/^6[.]\d+[.]\d+$/.test(v)).slice(-6))"
-          npm view deepmerge-ts@8.0.1 engines exports
-          npm view zod@latest dist.integrity
+          node <<'NODE'
+          const p=require('./package.json')
+          p.dependencies.zod='4.6.7'
+          p.pnpm.overrides['@prisma/config@6.17.1>deepmerge-ts']='8.0.2'
+          require('fs').writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')
+          NODE
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          git diff --stat
+          sha256sum pnpm-lock.yaml
+          git diff -- pnpm-lock.yaml | base64 -w 3600 | sed 's/^/PATCH:/'
+          pnpm install --frozen-lockfile
+          pnpm why deepmerge-ts
+          export DATABASE_URL=postgresql://fixture:fixture@127.0.0.1:1/no_db
+          pnpm exec prisma validate
+          pnpm exec prisma generate
+          pnpm audit --prod --audit-level high | head -60
+  video:
+    runs-on: ubuntu-24.04
+    steps:
       - uses: actions/download-artifact@v4
         with:
           name: admin-smoke-artifacts
           run-id: 51161369892
           github-token: ${{ github.token }}
           path: evidence
-      - name: Evidência sintética WebKit
+      - run: |
+          pip install imageio-ffmpeg
+          ff=$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+          f=$(find evidence -path '*320px-webkit/video.webm' | head -1)
+          "$ff" -i "$f" -vf "fps=2,scale=120:-1,tile=6x8" -frames:v 1 /tmp/contact.jpg
+          base64 -w 3600 /tmp/contact.jpg | sed 's/^/FRAME:/'
+  admin-smoke:
+    name: Admin Smoke Navigation
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.57.0-noble
+    timeout-minutes: 45
+    env:
+      ADMIN_SMOKE_FIXTURE: "1"
+      FIXTURE_TLS_KEY: /tmp/admin-fixture.key
+      FIXTURE_TLS_CERT: /tmp/admin-fixture.crt
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4317
+      API_URL: http://127.0.0.1:4317
+      BACKEND_URL: http://127.0.0.1:4317
+      NEXT_PUBLIC_APP_URL: https://127.0.0.1:3443
+      NEXTAUTH_URL: https://127.0.0.1:3443
+      NEXTAUTH_SECRET: ci-admin-fixture-only-secret
+      NEXT_PUBLIC_TURNSTILE_ENABLED: "false"
+      DISABLE_WEB_DIRECT_DB: "true"
+
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.19.0
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate public SEO fixture contracts
+        run: node --test tests/admin/public-seo-contract.test.mjs
+
+      - name: Create local env for CI web server
         run: |
-          find evidence -ipath '*320*' | grep -E 'webm|failed|error-context|overview'
-          find evidence -iname error-context.md | while read f; do grep -E 'Benefícios|Central de Assinatura|Visão geral|Pagamentos|Planos' "$f" | head -12; done
-          which convert || true
-          which ffmpeg || true
-          python -c 'import PIL' || pip install Pillow
-          python - <<'PY'
-          import glob,io,base64
-          from PIL import Image
-          for path in glob.glob('evidence/**/test-failed-*.png',recursive=True):
-            img=Image.open(path)
-            print('size', img.size)
-            img.thumbnail((320,900))
-            out=io.BytesIO()
-            img.convert('RGB').save(out,format='JPEG',quality=65)
-            print('IMAGEM'+base64.b64encode(out.getvalue()).decode())
-          PY
+          {
+            echo "NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}"
+            echo "API_URL=${API_URL}"
+            echo "BACKEND_URL=${BACKEND_URL}"
+            echo "NEXT_PUBLIC_APP_URL=https://127.0.0.1:3443"
+            echo "NEXTAUTH_URL=https://127.0.0.1:3443"
+            echo "NEXTAUTH_SECRET=${NEXTAUTH_SECRET}"
+            echo "DISABLE_WEB_DIRECT_DB=true"
+          } > .env.local
+
+      - name: Create ephemeral loopback certificate
+        run: openssl req -x509 -newkey rsa:2048 -nodes -keyout "$FIXTURE_TLS_KEY" -out "$FIXTURE_TLS_CERT" -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1"
+
+      - name: Build isolated admin frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096 --require ./tests/admin/deny-production-api.cjs
+        run: pnpm build
+
+      - name: Capturar navegação
+        env:
+          NODE_OPTIONS: --require ./tests/admin/deny-production-api.cjs
+          PLAYWRIGHT_WEB_SERVER: "1"
+          PLAYWRIGHT_BASE_URL: "https://127.0.0.1:3443"
+        run: |
+          pnpm exec playwright test tests/subscription-central.fixture.spec.ts --project=webkit --workers=1 --reporter=line --grep '320px' --repeat-each=3

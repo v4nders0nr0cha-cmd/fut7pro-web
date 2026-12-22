@@ -5,6 +5,21 @@ import { openSubscriptionCentral } from "./fixtures/subscription-central";
 for (const width of [1280, 768, 390, 320]) {
   test(`Central completa, histórico e foco em ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(180000);
+    page.on("pageerror", e=>console.log("DIAG error",e.name,e.message.slice(0,100)));
+    page.on("console", m=>{if(m.text().startsWith("DIAG")) console.log(m.text())});
+    page.on("request", r=>{if(r.url().includes("/admin/assinatura")) console.log("DIAG req",new URL(r.url()).pathname)});
+    page.on("response", r=>{if(r.url().includes("/admin/assinatura")) console.log("DIAG res",r.status(),new URL(r.url()).pathname)});
+    page.on("framenavigated", f=>console.log("DIAG nav",f.url().split("?")[0]));
+    await page.addInitScript(()=>{
+      for (const ev of ["pointerdown","pointerup","click","focusin"]) {
+        window.addEventListener(ev,e=>{
+          const a=(e.target as Element)?.closest?.("a");
+          if(!a?.pathname.includes("/assinatura"))return;
+          console.log("DIAG event",ev,a.pathname,JSON.stringify(a.getBoundingClientRect()),document.documentElement.scrollWidth);
+          setTimeout(()=>console.log("DIAG final",ev,e.defaultPrevented,location.pathname),0);
+        },true)
+      }
+    });
     await page.setViewportSize({ width, height: 900 });
     const guide = await installGuide(page);
     Object.assign(guide.state, {
