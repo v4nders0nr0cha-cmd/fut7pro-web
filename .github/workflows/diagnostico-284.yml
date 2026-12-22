@@ -1,0 +1,51 @@
+name: Diagnóstico isolado 284
+on:
+  push:
+    branches: [ci/diagnostico-284-20261222]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostico:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dependências
+        run: |
+          for dep in zod deepmerge-ts @prisma/config prisma; do echo "Versao $dep $(npm view $dep version)"; done
+          for dep in @prisma/config@6.17.1 @prisma/config@6.19.0 @prisma/config@6.19.3 @prisma/config@latest; do echo "Prisma $dep $(npm view $dep dependencies.deepmerge-ts)"; done
+          npm view @prisma/config versions --json | node -e "console.log(JSON.parse(require('fs').readFileSync(0)).filter(v=>/^6[.]\d+[.]\d+$/.test(v)).slice(-6))"
+          npm view deepmerge-ts@8.0.1 engines exports
+          npm view zod@latest dist.integrity
+      - uses: actions/download-artifact@v4
+        with:
+          name: admin-smoke-artifacts
+          run-id: 51161369892
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Evidência sintética WebKit
+        run: |
+          find evidence -ipath '*320*' | grep -E 'webm|failed|error-context|overview'
+          find evidence -iname error-context.md | while read f; do grep -E 'Benefícios|Central de Assinatura|Visão geral|Pagamentos|Planos' "$f" | head -12; done
+          which convert || true
+          which ffmpeg || true
+          python -c 'import PIL' || pip install Pillow
+          python - <<'PY'
+          import glob,io,base64
+          from PIL import Image
+          for path in glob.glob('evidence/**/test-failed-*.png',recursive=True):
+            img=Image.open(path)
+            print('size', img.size)
+            img.thumbnail((320,900))
+            out=io.BytesIO()
+            img.convert('RGB').save(out,format='JPEG',quality=65)
+            print('IMAGEM'+base64.b64encode(out.getvalue()).decode())
+          PY
