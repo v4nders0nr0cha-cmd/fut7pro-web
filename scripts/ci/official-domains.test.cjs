@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const blocked = /fut7pro\.com(?!\.br\b)|fut7pro\.com\.br\.br\b/i;
+const blocked =
+  /RAILWAY_BACKEND_URL|fut7pro-backend\.up\.railway\.app|fut7pro\.com(?!\.br\b)|fut7pro\.com\.br\.br\b/i;
 function checkPublicSources(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name);
