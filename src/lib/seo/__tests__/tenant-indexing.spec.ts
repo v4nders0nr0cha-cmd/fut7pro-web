@@ -11,7 +11,9 @@ describe("metadata e sitemap públicos", () => {
   });
   it("desativa o sitemap e a metadata da antiga Vitrine", async () => {
     expect((await loadTenantIndexingPolicy("vitrine")).indexable).toBe(false);
-    expect(await resolveTenantSitemapEntries("https://app.example.test", "", "vitrine")).toEqual([]);
+    expect(await resolveTenantSitemapEntries("https://app.example.test", "", "vitrine")).toEqual(
+      []
+    );
   });
 
   it("preserva tenant e exclui páginas operacionais e provisórias", () => {
