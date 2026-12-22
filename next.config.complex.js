@@ -87,7 +87,6 @@ const nextConfig = {
 
   // Configurações de performance
   experimental: {
-    optimizeCss: true,
     optimizePackageImports: ["react-icons", "lucide-react"],
   },
 

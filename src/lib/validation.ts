@@ -21,7 +21,7 @@ export const rachaSchema = z.object({
 
 // Schemas de validação para Jogadores
 export const JogadorSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   nome: z.string().min(2).max(100),
   posicao: z.string().optional(),
   numero: z.number().min(1).max(99).optional(),
@@ -40,7 +40,7 @@ export const UpdateJogadorSchema = CreateJogadorSchema.partial();
 
 // Schemas de validação para Times
 export const TimeSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   nome: z.string().min(2).max(100),
   jogadores: z.array(JogadorSchema),
   logo: z.string().url().optional(),
@@ -52,7 +52,7 @@ export const TimeSchema = z.object({
 
 export const CreateTimeSchema = z.object({
   nome: z.string().min(2).max(100),
-  jogadores: z.array(z.string().uuid()),
+  jogadores: z.array(z.guid()),
   logo: z.string().url().optional(),
   cor: z
     .string()
@@ -64,7 +64,7 @@ export const UpdateTimeSchema = CreateTimeSchema.partial();
 
 // Schemas de validação para Partidas
 export const GolSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   jogador: z.string(),
   time: z.string(),
   minuto: z.number().min(1).max(90),
@@ -72,14 +72,14 @@ export const GolSchema = z.object({
 });
 
 export const AssistenciaSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   jogador: z.string(),
   time: z.string(),
   minuto: z.number().min(1).max(90),
 });
 
 export const ConfrontoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   timeA: z.string(),
   timeB: z.string(),
   golsTimeA: z.number().min(0),
@@ -120,7 +120,7 @@ export const NotificationTypeSchema = z.enum([
 ]);
 
 export const NotificationSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   rachaSlug: z.string(),
   type: NotificationTypeSchema,
   titulo: z.string().min(1).max(200),
@@ -130,8 +130,8 @@ export const NotificationSchema = z.object({
   prioridade: z.enum(["normal", "alta"]).optional(),
   remetente: z.string().optional(),
   assunto: z.string().optional(),
-  referenciaId: z.string().uuid().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  referenciaId: z.guid().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const CreateNotificationSchema = z.object({
@@ -142,8 +142,8 @@ export const CreateNotificationSchema = z.object({
   prioridade: z.enum(["normal", "alta"]).optional(),
   remetente: z.string().optional(),
   assunto: z.string().optional(),
-  referenciaId: z.string().uuid().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  referenciaId: z.guid().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const UpdateNotificationSchema = z.object({
@@ -151,15 +151,15 @@ export const UpdateNotificationSchema = z.object({
   titulo: z.string().min(1).max(200).optional(),
   mensagem: z.string().min(1).max(1000).optional(),
   prioridade: z.enum(["normal", "alta"]).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Schemas de validação para Administradores
 export const AdminSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   nome: z.string().min(2).max(100),
   email: z.string().email(),
-  rachaId: z.string().uuid(),
+  rachaId: z.guid(),
   permissoes: z.array(z.string()),
   ativo: z.boolean(),
 });
@@ -167,7 +167,7 @@ export const AdminSchema = z.object({
 export const CreateAdminSchema = z.object({
   nome: z.string().min(2).max(100),
   email: z.string().email(),
-  rachaId: z.string().uuid(),
+  rachaId: z.guid(),
   permissoes: z.array(z.string()),
 });
 
@@ -177,8 +177,8 @@ export const UpdateAdminSchema = CreateAdminSchema.partial().extend({
 
 // Schemas de validação para Financeiro
 export const FinanceiroSchema = z.object({
-  id: z.string().uuid(),
-  rachaId: z.string().uuid(),
+  id: z.guid(),
+  rachaId: z.guid(),
   tipo: z.enum(["receita", "despesa"]),
   categoria: z.string(),
   descricao: z.string().min(1).max(500),
@@ -189,7 +189,7 @@ export const FinanceiroSchema = z.object({
 });
 
 export const CreateFinanceiroSchema = z.object({
-  rachaId: z.string().uuid(),
+  rachaId: z.guid(),
   tipo: z.enum(["receita", "despesa"]),
   categoria: z.string(),
   descricao: z.string().min(1).max(500),
@@ -204,7 +204,7 @@ export const UpdateFinanceiroSchema = CreateFinanceiroSchema.partial().extend({
 
 // Schemas de validação para Influencers
 export const InfluencerSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   nome: z.string().min(2).max(100),
   email: z.string().email(),
   telefone: z.string(),
@@ -233,7 +233,7 @@ export const ApiResponseSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
     success: z.boolean(),
     data: dataSchema.optional(),
     message: z.string().optional(),
-    details: z.record(z.unknown()).optional(),
+    details: z.record(z.string(), z.unknown()).optional(),
   });
 
 // Função helper para validar dados
@@ -242,7 +242,7 @@ export const validateData = <T>(schema: z.ZodSchema<T>, data: unknown): T => {
     return schema.parse(data);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      throw new Error(`Validação falhou: ${error.errors.map((e) => e.message).join(", ")}`);
+      throw new Error(`Validação falhou: ${error.issues.map((e) => e.message).join(", ")}`);
     }
     throw error;
   }
@@ -260,7 +260,7 @@ export const validateDataSafe = <T>(
     if (error instanceof z.ZodError) {
       return {
         success: false,
-        errors: error.errors.map((e) => e.message),
+        errors: error.issues.map((e) => e.message),
       };
     }
     return {
