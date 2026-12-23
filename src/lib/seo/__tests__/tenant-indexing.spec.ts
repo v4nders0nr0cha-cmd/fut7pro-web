@@ -1,4 +1,5 @@
 jest.mock("react", () => ({ ...jest.requireActual("react"), cache: (fn: unknown) => fn }));
+import { generateWebsiteStructuredData } from "@/lib/structured-data";
 import { isTenantPathIndexable, loadTenantIndexingPolicy } from "../tenant-indexing";
 import { resolveTenantSitemapEntries } from "../sitemap";
 
@@ -8,6 +9,13 @@ describe("metadata e sitemap públicos", () => {
   afterEach(() => {
     global.fetch = original;
   });
+  it("desativa o sitemap e a metadata da antiga Vitrine", async () => {
+    expect((await loadTenantIndexingPolicy("vitrine")).indexable).toBe(false);
+    expect(await resolveTenantSitemapEntries("https://app.example.test", "", "vitrine")).toEqual(
+      []
+    );
+  });
+
   it("preserva tenant e exclui páginas operacionais e provisórias", () => {
     expect(isTenantPathIndexable(policy, "/grupo-a/atletas/joao")).toBe(true);
     for (const p of [
@@ -67,4 +75,11 @@ describe("metadata e sitemap públicos", () => {
       )
     ).toBeNull();
   });
+});
+
+it("mantém o site, a organização e a imagem no domínio comercial", () => {
+  const website = JSON.parse(generateWebsiteStructuredData());
+  expect(website.url).toBe("https://www.fut7pro.com.br");
+  expect(website.publisher.url).toBe(website.url);
+  expect(website.publisher.logo.url).toBe(website.url + "/images/logo_fut7pro.png");
 });

@@ -39,7 +39,7 @@ describe("sitemap tenant slugs", () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        slugs: ["sertao", "qa-fluxo-01", "qa_pr66", "nome-do-racha"],
+        slugs: ["vitrine", "sertao", "qa-fluxo-01", "qa_pr66", "nome-do-racha"],
       }),
     }) as unknown as typeof fetch;
 

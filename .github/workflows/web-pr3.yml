@@ -87,11 +87,11 @@ jobs:
 
       - name: Setup environment variables
         run: |
-          echo "NEXTAUTH_URL=https://staging.fut7pro.com" >> .env.local
+          echo "NEXTAUTH_URL=http://127.0.0.1:3000" >> .env.local
           echo "NEXTAUTH_SECRET=dummy-secret-for-ci" >> .env.local
           echo "DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy" >> .env.local
-          echo "NEXT_PUBLIC_API_URL=https://api-staging.fut7pro.com" >> .env.local
-          echo "NEXT_PUBLIC_APP_URL=https://staging.fut7pro.com" >> .env.local
+          echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:4000" >> .env.local
+          echo "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000" >> .env.local
 
       - name: Build application
         run: pnpm run build

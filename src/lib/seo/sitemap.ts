@@ -22,7 +22,7 @@ function trimBaseUrl(baseUrl: string) {
 
 function normalizeTenantSlug(input?: string | null) {
   const slug = (input || "").trim().toLowerCase();
-  if (!slug) return null;
+  if (!slug || slug === "vitrine") return null;
   if (!TENANT_SLUG_REGEX.test(slug)) return null;
   if (resolvePublicTenantSlug(`/${slug}`) !== slug) return null;
   return slug;
@@ -167,6 +167,7 @@ export async function resolveSitemapTenantSlugs(apiBase: string) {
 }
 
 export async function resolveTenantSitemapEntries(baseUrl: string, apiBase: string, slug: string) {
+  if (slug === "vitrine") return [];
   const response = await fetch(`${trimBaseUrl(apiBase)}/public/${encodeURIComponent(slug)}/seo`, {
     cache: "no-store",
     signal: AbortSignal.timeout(8000),

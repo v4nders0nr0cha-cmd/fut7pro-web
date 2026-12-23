@@ -36,45 +36,36 @@ export async function GET() {
   // Endpoints leves para evitar loop longo em build (prioriza ping/liveness)
   const healthEndpoints = ["/health/ping", "/health/liveness", "/health", "/api/health"];
 
-  // Testar domínio principal e fallback Railway, se existir
-  const railwayUrl = process.env.RAILWAY_BACKEND_URL || "https://fut7pro-backend.up.railway.app";
-  const testUrls = [
-    { base, endpoints: healthEndpoints },
-    { base: railwayUrl, endpoints: healthEndpoints },
-  ];
-
   // Em ambiente Vercel (build/edge) tempo menor; local um pouco maior
   const timeoutMs = process.env.VERCEL ? 2000 : 4000;
 
-  for (const { base: testBase, endpoints } of testUrls) {
-    for (const endpoint of endpoints) {
-      try {
-        const url = `${testBase}${endpoint}`;
-        const response = await fetch(url, {
-          method: "HEAD",
-          headers: { accept: "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+  for (const endpoint of healthEndpoints) {
+    try {
+      const url = `${base}${endpoint}`;
+      const response = await fetch(url, {
+        method: "HEAD",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
 
-        if (response.ok) {
-          return new Response(
-            JSON.stringify({
-              status: "ok",
-              backend: testBase,
-              endpoint,
-              statusCode: response.status,
-              timestamp: new Date().toISOString(),
-            }),
-            {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            }
-          );
-        }
-      } catch (error: any) {
-        // Continua para o próximo endpoint sem travar
-        console.log(`Healthcheck failed for ${testBase}${endpoint}:`, error?.message || error);
+      if (response.ok) {
+        return new Response(
+          JSON.stringify({
+            status: "ok",
+            backend: base,
+            endpoint,
+            statusCode: response.status,
+            timestamp: new Date().toISOString(),
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
       }
+    } catch (error: any) {
+      // Continua para o próximo endpoint sem travar
+      console.log(`Healthcheck failed for ${base}${endpoint}:`, error?.message || error);
     }
   }
 

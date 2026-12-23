@@ -5,7 +5,6 @@ export function getApiBase() {
     process.env.BACKEND_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.API_URL ||
-    process.env.RAILWAY_BACKEND_URL ||
     DEFAULT_API_BASE;
 
   // evita barras duplicadas e garante retorno consistente

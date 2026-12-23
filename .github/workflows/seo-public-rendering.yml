@@ -26,6 +26,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run prisma:generate
+      - run: node --test scripts/ci/official-domains.test.cjs
       - run: pnpm run build
       - run: pnpm run type-check
       - run: node scripts/ci/check-public-seo.mjs

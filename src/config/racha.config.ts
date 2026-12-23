@@ -15,8 +15,8 @@ export const rachaConfig = {
     slogan: "Fut7Pro – O jogo começa aqui.",
   },
   urls: {
-    site: "https://fut7pro.com",
-    api: "https://api.fut7pro.com",
+    site: "https://www.fut7pro.com.br",
+    api: "https://api.fut7pro.com.br",
     suporte: FUT7PRO_OFFICIAL_SUPPORT_EMAIL,
     whatsapp: FUT7PRO_OFFICIAL_WHATSAPP_URL,
   },

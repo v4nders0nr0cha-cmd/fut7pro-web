@@ -884,7 +884,7 @@ export default function NossaHistoriaEditor() {
 
     const parsed = nossaHistoriaSchema.safeParse(cleaned);
     if (!parsed.success) {
-      throw new Error(parsed.error.errors.map((err) => err.message).join(" | "));
+      throw new Error(parsed.error.issues.map((err) => err.message).join(" | "));
     }
     return parsed.data;
   };

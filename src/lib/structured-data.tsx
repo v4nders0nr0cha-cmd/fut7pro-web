@@ -150,17 +150,13 @@ export function generateWebsiteStructuredData(): string {
     name: rachaConfig.nome,
     description: rachaConfig.seo.description,
     url: rachaConfig.urls.site,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${rachaConfig.urls.site}/search?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
     publisher: {
       "@type": "Organization",
       name: rachaConfig.nome,
+      url: rachaConfig.urls.site,
       logo: {
         "@type": "ImageObject",
-        url: `${rachaConfig.urls.site}${rachaConfig.logo}`,
+        url: `${rachaConfig.urls.site}/images/logo_fut7pro.png`,
       },
     },
   };

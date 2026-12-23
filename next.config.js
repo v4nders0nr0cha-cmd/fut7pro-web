@@ -1,10 +1,6 @@
 const { withSentryConfig } = require("@sentry/nextjs");
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const defaultRachaSlug = (process.env.NEXT_PUBLIC_DEFAULT_RACHA_SLUG || "vitrine")
-  .trim()
-  .replace(/^\/+/, "")
-  .toLowerCase();
 let supabaseHost = null;
 try {
   supabaseHost = supabaseUrl ? new URL(supabaseUrl).hostname : null;
@@ -73,18 +69,6 @@ const nextConfig = {
   // Redirects canônicos
   async redirects() {
     return [
-      // Redirect www para non-www
-      {
-        source: "/:path*",
-        has: [
-          {
-            type: "host",
-            value: "www.fut7pro.com.br",
-          },
-        ],
-        destination: "https://app.fut7pro.com.br/:path*",
-        permanent: true,
-      },
       // Redirect fut7pro-web.vercel.app para domínio principal
       {
         source: "/:path*",
@@ -111,8 +95,8 @@ const nextConfig = {
       },
       {
         source: "/",
-        destination: `/${defaultRachaSlug}`,
-        permanent: false,
+        destination: "/seu-racha",
+        permanent: true,
       },
     ];
   },
