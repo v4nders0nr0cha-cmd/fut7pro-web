@@ -79,12 +79,14 @@ function mapFriendlyError(error: unknown, fallback: string): FriendlyError {
   };
 }
 
-export function useSubscription(tenantId?: string) {
-  const scope = tenantId ?? "";
+export function useSubscription(tenantId?: string, principal?: string) {
+  const scope = JSON.stringify([tenantId, principal]);
   const [stored, setStored] = useState<ScopedState>(() => initialState(scope));
   const generation = useRef(0);
   const subscriptionRequest = useRef(0);
   const plansRequest = useRef(0);
+  const pending = useRef<{ generation: number; promise: Promise<void> } | null>(null);
+  const cooldown = useRef({ subscription: 0, plans: 0 });
   // A render for a new group must never expose the previous group's subscription.
   const state = stored.scope === scope ? stored : initialState(scope);
 
@@ -95,7 +97,9 @@ export function useSubscription(tenantId?: string) {
     []
   );
 
-  const refreshSubscription = useCallback(async () => {
+  const loadSubscription = useCallback(async () => {
+    if (Date.now() < cooldown.current.subscription) return;
+    if (!tenantId) return;
     const currentGeneration = generation.current;
     const request = ++subscriptionRequest.current;
     update(scope, (current) => ({
@@ -105,7 +109,6 @@ export function useSubscription(tenantId?: string) {
     }));
     const isCurrent = () =>
       generation.current === currentGeneration && subscriptionRequest.current === request;
-    if (!tenantId) return;
     try {
       const subscription = await BillingAPI.getSubscriptionByTenant(tenantId);
       if (!isCurrent()) return;
@@ -133,6 +136,8 @@ export function useSubscription(tenantId?: string) {
       }));
     } catch (error) {
       if (!isCurrent()) return;
+      if (error instanceof BillingApiError && error.retryAt !== null)
+        cooldown.current.subscription = error.retryAt;
       update(scope, (current) => ({
         ...current,
         subscriptionResolved: true,
@@ -142,7 +147,25 @@ export function useSubscription(tenantId?: string) {
     }
   }, [scope, tenantId, update]);
 
+  const requestSubscription = useCallback(
+    (fresh = false) => {
+      const currentGeneration = generation.current;
+      if (!fresh && pending.current?.generation === currentGeneration)
+        return pending.current.promise;
+
+      const promise = loadSubscription().finally(() => {
+        if (pending.current?.promise === promise) pending.current = null;
+      });
+      pending.current = { generation: currentGeneration, promise };
+      return promise;
+    },
+    [loadSubscription]
+  );
+
+  const refreshSubscription = useCallback(() => requestSubscription(), [requestSubscription]);
+
   const refreshPlans = useCallback(async () => {
+    if (Date.now() < cooldown.current.plans) return;
     const currentGeneration = generation.current;
     const request = ++plansRequest.current;
     update(scope, (current) => ({ ...current, plansLoading: true, plansError: null }));
@@ -158,6 +181,8 @@ export function useSubscription(tenantId?: string) {
       }));
     } catch (error) {
       if (generation.current !== currentGeneration || plansRequest.current !== request) return;
+      if (error instanceof BillingApiError && error.retryAt !== null)
+        cooldown.current.plans = error.retryAt;
       update(scope, (current) => ({
         ...current,
         plansLoading: false,
@@ -167,7 +192,12 @@ export function useSubscription(tenantId?: string) {
   }, [scope, update]);
 
   const refreshStatus = useCallback(async () => {
-    if (!state.subscription?.id || state.subscriptionLoading) return;
+    if (
+      !state.subscription?.id ||
+      state.subscriptionLoading ||
+      Date.now() < cooldown.current.subscription
+    )
+      return;
     const currentGeneration = generation.current;
     const request = ++subscriptionRequest.current;
     const subscriptionId = state.subscription.id;
@@ -188,6 +218,8 @@ export function useSubscription(tenantId?: string) {
     } catch (error) {
       if (generation.current !== currentGeneration || subscriptionRequest.current !== request)
         return;
+      if (error instanceof BillingApiError && error.retryAt !== null)
+        cooldown.current.subscription = error.retryAt;
       update(scope, (current) => ({
         ...current,
         subscriptionLoading: false,
@@ -198,6 +230,7 @@ export function useSubscription(tenantId?: string) {
 
   useEffect(() => {
     generation.current += 1;
+    cooldown.current = { subscription: 0, plans: 0 };
     setStored(initialState(scope));
     void refreshPlans();
     void refreshSubscription();
@@ -209,11 +242,11 @@ export function useSubscription(tenantId?: string) {
   useEffect(() => {
     const changed = (event: Event) => {
       const detail = (event as CustomEvent<BillingChangedDetail>).detail;
-      if (tenantId && detail?.tenantId === tenantId) void refreshSubscription();
+      if (tenantId && detail?.tenantId === tenantId) void requestSubscription(true);
     };
     window.addEventListener(BILLING_CHANGED, changed);
     return () => window.removeEventListener(BILLING_CHANGED, changed);
-  }, [tenantId, refreshSubscription]);
+  }, [tenantId, requestSubscription]);
 
   const error = state.subscriptionError ?? state.plansError;
   return {

@@ -33,5 +33,5 @@ export async function GET(req: NextRequest, props: { params: Promise<{ code?: st
     cache: "no-store",
   });
 
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

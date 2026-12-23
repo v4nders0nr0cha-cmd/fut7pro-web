@@ -43,4 +43,24 @@ describe("admin access after session recovery", () => {
     expect(result.current.access?.tenant?.id).toBe("tenant-1");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("trata uma interrupção de rede como falha temporária de acesso", async () => {
+    global.fetch = jest.fn().mockRejectedValueOnce(new TypeError("Load failed"));
+
+    const { result } = renderHook(() => useAdminAccess({ tenantSlug: "racha-1" }), { wrapper });
+    await waitFor(() => expect(result.current.error).toMatchObject({ status: 503 }));
+    expect(result.current.access).toBeNull();
+  });
+
+  it.each([403, 429])("preserva a resposta HTTP %s da validação", async (status) => {
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: false,
+      status,
+      text: async () => "{}",
+    } as Response);
+
+    const { result } = renderHook(() => useAdminAccess({ tenantSlug: "racha-1" }), { wrapper });
+    await waitFor(() => expect(result.current.error).toMatchObject({ status }));
+    expect(result.current.access).toBeNull();
+  });
 });

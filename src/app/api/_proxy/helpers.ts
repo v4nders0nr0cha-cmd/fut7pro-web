@@ -384,15 +384,19 @@ export function buildHeaders(
   return headers;
 }
 
-export function forwardResponse(status: number, body: string | object) {
-  if (typeof body === "object") {
-    return new Response(JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    });
+export function forwardResponse(status: number, body: string | object, upstream?: Response) {
+  const headers = new Headers();
+  if (status === 429) {
+    const retryAfter = upstream?.headers.get("Retry-After");
+    if (retryAfter) headers.set("Retry-After", retryAfter);
   }
 
-  return new Response(body, { status });
+  if (typeof body === "object") {
+    headers.set("Content-Type", "application/json");
+    return new Response(JSON.stringify(body), { status, headers });
+  }
+
+  return new Response(body, { status, headers });
 }
 
 export function jsonResponse(data: object, init?: ResponseInit) {

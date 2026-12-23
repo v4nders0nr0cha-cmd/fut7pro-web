@@ -1,13 +1,6 @@
 import { NextRequest } from "next/server";
-import { getApiBase } from "@/lib/get-api-base";
-import {
-  buildHeaders,
-  forwardResponse,
-  jsonResponse,
-  proxyBackend,
-  requireUser,
-} from "../../../../../_proxy/helpers";
-import { resolveScopedTenant } from "../../_scope";
+import { forwardResponse, jsonResponse, requireUser } from "../../../../../_proxy/helpers";
+import { loadScopedSubscription, resolveScopedTenant, scopeErrorResponse } from "../../_scope";
 
 export const runtime = "nodejs";
 export const revalidate = 0;
@@ -20,9 +13,9 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ tenantId
     return jsonResponse({ error: "Nao autenticado" }, { status: 401 });
   }
 
-  const scopedTenant = await resolveScopedTenant(user);
+  const scopedTenant = await resolveScopedTenant(user, true);
   if ("error" in scopedTenant) {
-    return jsonResponse({ error: scopedTenant.error }, { status: scopedTenant.status });
+    return scopeErrorResponse(scopedTenant);
   }
 
   const requestedTenantId = params?.tenantId;
@@ -30,13 +23,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ tenantId
     return jsonResponse({ error: "TenantId invalido para o escopo ativo" }, { status: 403 });
   }
 
-  const { response, body } = await proxyBackend(
-    `${getApiBase()}/billing/subscription/tenant/${scopedTenant.tenantId}`,
-    {
-      headers: buildHeaders(user, scopedTenant.tenantSlug),
-      cache: "no-store",
-    }
-  );
+  const { response, body } = await loadScopedSubscription(user, scopedTenant);
 
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

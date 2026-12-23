@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 const host = "127.0.0.1";
 const port = 4317;
 const password = "fixture-only-password";
-const tenant = { id: "fixture-tenant", slug: "grupo-fixture", name: "Grupo Fixture" };
+const primaryTenant = { id: "fixture-tenant", slug: "grupo-fixture", name: "Grupo Fixture" };
 const accounts = {
   "presidente@fixture.invalid": { role: "PRESIDENTE", blocked: false, group: true },
   "admin@fixture.invalid": { role: "ADMIN", blocked: false, group: true },
@@ -21,7 +21,7 @@ if (integratedBilling) {
     group: true,
   };
   accounts["superadmin@fixture.invalid"] = { role: "SUPERADMIN", blocked: false, group: true };
-  tenant.name = "Demonstração — Futebol entre Amigos";
+  primaryTenant.name = "Demonstração — Futebol entre Amigos";
 }
 
 function send(res, status, data) {
@@ -40,7 +40,7 @@ function token(email) {
         sub: `fixture-${accounts[email].role.toLowerCase()}`,
         email,
         role: "ADMIN",
-        tenantId: tenant.id,
+        tenantId: primaryTenant.id,
         exp: Math.floor(Date.now() / 1000) + 3600,
       })
     ).toString("base64url");
@@ -50,6 +50,60 @@ function token(email) {
     JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })
   ).toString("base64url");
   return `fixture.${payload}.${Buffer.from(email).toString("base64url")}`;
+}
+
+const alternateTenant = {
+  id: "fixture-tenant-b",
+  slug: "grupo-fixture-b",
+  name: "Grupo Fixture B",
+};
+const rateLimitFixture = process.env.CENTRAL_RATE_LIMIT_FIXTURE === "1";
+if (rateLimitFixture)
+  accounts["outro-grupo@fixture.invalid"] = {
+    role: "PRESIDENTE",
+    blocked: false,
+    group: true,
+    tenant: alternateTenant,
+  };
+
+function billingReadFixture(pathname, tenant) {
+  const id = `subscription-${tenant.id}`;
+  const access = { canAccess: true, blocked: false, source: "PAID", accessStatus: "ATIVO" };
+  const financialStatus = { code: "PAGO", label: "Pago" };
+  const subscription = {
+    id,
+    tenantId: tenant.id,
+    planKey: "monthly_essential",
+    status: "active",
+    interval: "month",
+    amount: 15000,
+    amountCents: 15000,
+    access,
+    financialStatus,
+    invoices: [],
+  };
+  const emptyPage = { items: [], page: { limit: 10, hasMore: false, nextCursor: null } };
+  if (pathname === "/billing/plans") return { plans: [], meta: {} };
+  if (pathname === "/billing/capabilities")
+    return {
+      tenantId: tenant.id,
+      subscriptionId: id,
+      capabilities: { canViewHistory: true, canPay: true, operationPending: false },
+    };
+  if (pathname === `/billing/subscription/tenant/${tenant.id}`) return subscription;
+  if (pathname === `/billing/subscription/${id}/status`)
+    return { access, active: true, financialStatus };
+  if (pathname === `/billing/subscription/${id}/overview`)
+    return { subscription, access, financialStatus };
+  if (pathname === `/billing/subscription/${id}/benefits`)
+    return {
+      ...emptyPage,
+      initialTrial: { evidence: "UNAVAILABLE", originalDays: null },
+      currentCouponTerms: null,
+    };
+  if (["events", "invoices"].some((area) => pathname === `/billing/subscription/${id}/${area}`))
+    return emptyPage;
+  return null;
 }
 
 const tokenToEmail = new Map();
@@ -63,6 +117,8 @@ const server = http.createServer(async (req, res) => {
   const publicRoute = url.pathname.match(/^\/public\/([^/]+)\/(tenant|seo|seo-resource)$/);
   if (publicRoute && req.method === "GET") {
     const [, slug, resource] = publicRoute;
+    const tenant =
+      rateLimitFixture && slug === alternateTenant.slug ? alternateTenant : primaryTenant;
     const knownTenant = slug === tenant.slug;
     if (resource === "seo-resource") {
       const hasResource = url.searchParams.has("athlete") || url.searchParams.has("tournament");
@@ -95,6 +151,18 @@ const server = http.createServer(async (req, res) => {
   const email = tokenToEmail.get(accessToken);
   const account = email && accounts[email];
   if (!account) return send(res, 401, { message: "Fixture sem sessão" });
+
+  const tenant = account.tenant ?? primaryTenant;
+  if (rateLimitFixture && url.pathname.startsWith("/billing/")) {
+    if (req.method !== "GET")
+      return send(res, 405, { message: "Fixture aceita somente consultas" });
+    if (req.headers["x-tenant-slug"] !== tenant.slug)
+      return send(res, 403, { message: "Grupo fora do escopo da fixture" });
+    const body = billingReadFixture(url.pathname, tenant);
+    return body
+      ? send(res, 200, body)
+      : send(res, 404, { message: "Consulta inexistente na fixture" });
+  }
 
   // In integrated homologation only, every billing request reaches the real Nest API.
   if (integratedBilling && url.pathname.startsWith("/billing/")) {

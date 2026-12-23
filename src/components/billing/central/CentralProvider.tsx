@@ -16,10 +16,10 @@ export type CentralDialogKind = "payment" | "cancel" | "plan" | "coupon" | "cont
 
 function useCentralState() {
   const { rachaId, tenantSlug } = useRacha();
-  const subscription = useSubscription(rachaId || undefined);
   const { data: session } = useSession();
   const actor = session?.user as { id?: string; email?: string | null; role?: string } | undefined;
   const principal = `${actor?.id || actor?.email || "session"}:${actor?.role || ""}:${rachaId || "none"}:${tenantSlug || ""}`;
+  const subscription = useSubscription(rachaId || undefined, principal);
   const clock = useRef({ tenant: principal, generation: 0 });
   if (clock.current.tenant !== principal)
     clock.current = { tenant: principal, generation: clock.current.generation + 1 };

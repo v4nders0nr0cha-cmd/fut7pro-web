@@ -5,12 +5,23 @@ const API_BASE_URL = "/api/admin/billing";
 export class BillingApiError extends Error {
   status: number;
   body: unknown;
+  retryAt: number | null;
 
-  constructor(message: string, status: number, body: unknown) {
-    super(message);
+  constructor(message: string, status: number, body: unknown, retryAfter?: string | null) {
+    const now = Date.now();
+    const value = retryAfter?.trim() || "";
+    const retryAt = /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value);
+    const deadline =
+      status === 429 ? (Number.isFinite(retryAt) ? Math.max(now, retryAt) : now + 5000) : null;
+    super(
+      deadline === null
+        ? message
+        : "Muitas consultas em pouco tempo. Aguarde antes de tentar novamente."
+    );
     this.name = "BillingApiError";
     this.status = status;
     this.body = body;
+    this.retryAt = deadline;
   }
 }
 
@@ -255,7 +266,12 @@ export class BillingAPI {
         this.extractMessage(parsedBody) ||
         this.defaultMessage(response.status) ||
         response.statusText;
-      throw new BillingApiError(message, response.status, parsedBody);
+      throw new BillingApiError(
+        message,
+        response.status,
+        parsedBody,
+        response.headers?.get("Retry-After")
+      );
     }
 
     if (!rawBody) {

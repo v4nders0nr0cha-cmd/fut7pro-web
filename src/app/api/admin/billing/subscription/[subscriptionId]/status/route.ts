@@ -7,7 +7,7 @@ import {
   proxyBackend,
   requireUser,
 } from "../../../../../_proxy/helpers";
-import { ensureScopedSubscription } from "../../_scope";
+import { ensureScopedSubscription, scopeErrorResponse } from "../../_scope";
 
 export const runtime = "nodejs";
 export const revalidate = 0;
@@ -28,9 +28,9 @@ export async function GET(
     return jsonResponse({ error: "subscriptionId obrigatorio" }, { status: 400 });
   }
 
-  const scopedSubscription = await ensureScopedSubscription(user, subscriptionId);
+  const scopedSubscription = await ensureScopedSubscription(user, subscriptionId, true);
   if ("error" in scopedSubscription) {
-    return jsonResponse({ error: scopedSubscription.error }, { status: scopedSubscription.status });
+    return scopeErrorResponse(scopedSubscription);
   }
 
   const { response, body } = await proxyBackend(
@@ -41,5 +41,5 @@ export async function GET(
     }
   );
 
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

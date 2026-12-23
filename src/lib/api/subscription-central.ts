@@ -184,7 +184,8 @@ export async function centralRequest<T>(path: string, signal?: AbortSignal): Pro
           ? data.error
           : "Não foi possível consultar a assinatura. Tente novamente.",
       response.status,
-      data
+      data,
+      response.headers?.get("Retry-After")
     );
   return data as T;
 }
@@ -218,7 +219,8 @@ export async function reconcileInvoice(subscriptionId: string, invoiceId: string
           ? body.error
           : "Não foi possível conferir o pagamento. Os registros foram preservados.",
       response.status,
-      body
+      body,
+      response.headers?.get("Retry-After")
     );
   return body as {
     invoiceId: string;

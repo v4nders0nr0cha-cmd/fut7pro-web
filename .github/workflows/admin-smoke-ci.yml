@@ -144,6 +144,14 @@ jobs:
           PLAYWRIGHT_BASE_URL: "https://127.0.0.1:3443"
         run: pnpm exec playwright test tests/pix-reconciliation.fixture.spec.ts tests/subscription-central.fixture.spec.ts --project=chromium --project=webkit --workers=1 --reporter=line --output=test-results/subscription-central
 
+      - name: Verify concurrent subscription navigation in desktop and mobile
+        env:
+          NODE_OPTIONS: --require ./tests/admin/deny-production-api.cjs
+          PLAYWRIGHT_WEB_SERVER: "1"
+          PLAYWRIGHT_BASE_URL: "https://127.0.0.1:3443"
+          CENTRAL_RATE_LIMIT_FIXTURE: "1"
+        run: pnpm exec playwright test tests/subscription-rate-limit.fixture.spec.ts --project=chromium --project=webkit --project=mobile-pixel --project=mobile-iphone --workers=1 --reporter=line --output=test-results/subscription-rate-limit
+
       - name: Preserve subscription central screenshots
         if: always()
         uses: actions/upload-artifact@v4
