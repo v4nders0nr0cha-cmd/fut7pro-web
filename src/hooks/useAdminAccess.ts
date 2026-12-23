@@ -95,6 +95,12 @@ const fetcher = async (key: AdminAccessKey): Promise<AdminAccessResponse> => {
       timeoutError.body = { message: "admin_access_timeout" };
       throw timeoutError;
     }
+    // A navegação pode interromper a consulta de acesso em andamento.
+    if (cause instanceof TypeError) {
+      throw Object.assign(new Error("Falha de conexão ao validar o acesso do painel."), {
+        status: 503,
+      });
+    }
     throw cause;
   } finally {
     window.clearTimeout(timeout);

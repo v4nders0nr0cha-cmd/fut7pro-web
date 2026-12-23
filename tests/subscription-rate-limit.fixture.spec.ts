@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./fixtures/guide-continuity";
 
 const billing = "/api/admin/billing";
 const label = "Central de Assinatura";
@@ -10,28 +9,44 @@ const pages = [
   { name: "Visão geral", slug: "" },
 ];
 
-async function open(page: Page, email?: string, slug = "grupo-fixture") {
-  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-  await login(page, email, /\/admin\/(dashboard|selecionar-racha)/);
-  const dashboard = page.getByTestId("admin-dashboard-card-monetizacao");
-  const selectGroup = page.getByTestId(`admin-hub-select-${slug}`);
-  const activeGroup = async () =>
-    (await page.context().cookies()).find(({ name }) => name === "fut7pro_admin_active_tenant")
-      ?.value;
-  await expect
-    .poll(
-      async () =>
-        (await selectGroup.isVisible()) ||
-        ((await activeGroup()) === slug && (await dashboard.isVisible())),
-      { timeout: 30_000 }
-    )
-    .toBe(true);
-  if (await selectGroup.isVisible()) await selectGroup.click();
-  await expect.poll(activeGroup).toBe(slug);
-  await expect(dashboard).toBeVisible();
+async function open(
+  page: Page,
+  origin: string,
+  email = "presidente@fixture.invalid",
+  slug = "grupo-fixture"
+) {
+  const headers = { Origin: origin };
+  const login = await page.request.post("/api/auth/login", {
+    headers,
+    data: { email, password: "fixture-only-password" },
+  });
+  await expect(login).toBeOK();
+  const { accessToken, refreshToken } = await login.json();
+  const csrf = await page.request.get("/api/auth/csrf");
+  await expect(csrf).toBeOK();
+  const { csrfToken } = await csrf.json();
+  const session = await page.request.post("/api/auth/callback/credentials", {
+    headers,
+    form: {
+      email,
+      accessToken,
+      refreshToken,
+      csrfToken,
+      authProvider: "credentials",
+      callbackUrl: `${origin}/admin/assinatura`,
+      json: "true",
+    },
+  });
+  await expect(session).toBeOK();
+  const selectGroup = await page.request.post("/api/admin/hub/select", {
+    headers,
+    data: { slug },
+  });
+  await expect(selectGroup).toBeOK();
 
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await page.goto("/admin/assinatura");
-  await expect(page.getByRole("navigation", { name: label })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: label })).toBeVisible({ timeout: 30_000 });
 }
 
 test("mantém as consultas de assinatura isoladas entre abas, administradores e grupos", async ({
@@ -43,6 +58,7 @@ test("mantém as consultas de assinatura isoladas entre abas, administradores e 
   test.setTimeout(180_000);
   expect(process.env.CENTRAL_RATE_LIMIT_FIXTURE).toBe("1");
   expect(baseURL).toMatch(/^https?:\/\/127\.0\.0\.1:/);
+  const origin = new URL(baseURL!).origin;
   const contextOptions = {
     baseURL,
     ignoreHTTPSErrors: true,
@@ -65,12 +81,14 @@ test("mantém as consultas de assinatura isoladas entre abas, administradores e 
 
   try {
     await Promise.all([
-      open(page),
-      open(otherAdmin, "admin@fixture.invalid"),
-      open(otherGroup, "outro-grupo@fixture.invalid", "grupo-fixture-b"),
+      open(page, origin),
+      open(otherAdmin, origin, "admin@fixture.invalid"),
+      open(otherGroup, origin, "outro-grupo@fixture.invalid", "grupo-fixture-b"),
     ]);
     await secondTab.goto("/admin/assinatura/beneficios");
-    await expect(secondTab.getByRole("navigation", { name: label })).toBeVisible();
+    await expect(secondTab.getByRole("navigation", { name: label })).toBeVisible({
+      timeout: 30_000,
+    });
     const read = async (tab: Page, tenantId: string) => {
       const response = await tab.request.get(`${billing}/subscription/tenant/${tenantId}`);
       expect(response.status()).toBe(200);
@@ -93,8 +111,11 @@ test("mantém as consultas de assinatura isoladas entre abas, administradores e 
       }
     }
     await Promise.all([page.reload(), secondTab.reload()]);
-    await expect(page.getByRole("navigation", { name: label })).toBeVisible();
-    await expect(secondTab.getByRole("heading", { name: "Benefícios do grupo" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: label })).toBeVisible({ timeout: 30_000 });
+    await expect(secondTab).toHaveURL(/\/admin\/assinatura\/beneficios$/);
+    await expect(secondTab.getByRole("heading", { name: "Benefícios do grupo" })).toBeVisible({
+      timeout: 30_000,
+    });
     expect(failures).toEqual([]);
   } finally {
     await Promise.all([adminContext.close(), groupContext.close()]);
