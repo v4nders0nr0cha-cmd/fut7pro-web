@@ -10,9 +10,26 @@ const pages = [
   { name: "Visão geral", slug: "" },
 ];
 
-async function open(page: Page, email?: string) {
+async function open(page: Page, email?: string, slug = "grupo-fixture") {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-  await login(page, email);
+  await login(page, email, /\/admin\/(dashboard|selecionar-racha)/);
+  const dashboard = page.getByTestId("admin-dashboard-card-monetizacao");
+  const selectGroup = page.getByTestId(`admin-hub-select-${slug}`);
+  const activeGroup = async () =>
+    (await page.context().cookies()).find(({ name }) => name === "fut7pro_admin_active_tenant")
+      ?.value;
+  await expect
+    .poll(
+      async () =>
+        (await selectGroup.isVisible()) ||
+        ((await activeGroup()) === slug && (await dashboard.isVisible())),
+      { timeout: 30_000 }
+    )
+    .toBe(true);
+  if (await selectGroup.isVisible()) await selectGroup.click();
+  await expect.poll(activeGroup).toBe(slug);
+  await expect(dashboard).toBeVisible();
+
   await page.goto("/admin/assinatura");
   await expect(page.getByRole("navigation", { name: label })).toBeVisible();
 }
@@ -50,7 +67,7 @@ test("mantém as consultas de assinatura isoladas entre abas, administradores e 
     await Promise.all([
       open(page),
       open(otherAdmin, "admin@fixture.invalid"),
-      open(otherGroup, "outro-grupo@fixture.invalid"),
+      open(otherGroup, "outro-grupo@fixture.invalid", "grupo-fixture-b"),
     ]);
     await secondTab.goto("/admin/assinatura/beneficios");
     await expect(secondTab.getByRole("navigation", { name: label })).toBeVisible();
