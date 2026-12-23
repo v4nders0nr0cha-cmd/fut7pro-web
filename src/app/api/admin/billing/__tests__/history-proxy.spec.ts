@@ -1,7 +1,13 @@
 import { GET, POST } from "../subscription/[subscriptionId]/[...history]/route";
 import { ensureScopedSubscription } from "../subscription/_scope";
 import { requireUser, proxyBackend } from "@/app/api/_proxy/helpers";
-jest.mock("../subscription/_scope", () => ({ ensureScopedSubscription: jest.fn() }));
+jest.mock("../subscription/_scope", () => ({
+  ensureScopedSubscription: jest.fn(),
+  scopeErrorResponse: ({ error, status }: { error: string; status: number }) => ({
+    body: { error },
+    status,
+  }),
+}));
 jest.mock("@/lib/get-api-base", () => ({ getApiBase: () => "http://fixture.invalid" }));
 jest.mock("@/app/api/_proxy/helpers", () => ({
   requireUser: jest.fn(),
@@ -48,7 +54,7 @@ it("bloqueia conciliação sem sessão, fora do grupo ou com rota arbitrária", 
 it("encaminha apenas consultas e filtros permitidos com escopo validado", async () => {
   const res = await GET(req, params(["invoices"]));
   expect(res.status).toBe(200);
-  expect(ensureScopedSubscription).toHaveBeenCalledWith({ id: "admin" }, "sub-a");
+  expect(ensureScopedSubscription).toHaveBeenCalledWith({ id: "admin" }, "sub-a", true);
   expect(proxyBackend).toHaveBeenCalledWith(
     "http://fixture.invalid/billing/subscription/sub-a/invoices?limit=10&status=confirmed",
     expect.objectContaining({ cache: "no-store" })

@@ -11,12 +11,14 @@ export default function useCentralResource<T>(
   loader.current = load;
   const identity = useRef(key);
   const sequence = useRef(0);
+  const retryAt = useRef(0);
   const active = useRef<{
     controller: AbortController;
     promise: Promise<T | undefined>;
   } | null>(null);
   if (identity.current !== key) {
     identity.current = key;
+    retryAt.current = 0;
     sequence.current += 1;
   }
   const [retry, setRetry] = useState(0);
@@ -33,7 +35,8 @@ export default function useCentralResource<T>(
       : { key, data: null, loading: Boolean(key), error: null, status: null };
   const revalidate = useCallback(
     (signal?: AbortSignal): Promise<T | undefined> => {
-      if (!key || signal?.aborted) return Promise.resolve(undefined);
+      if (!key || signal?.aborted || Date.now() < retryAt.current)
+        return Promise.resolve(undefined);
       if (active.current && !active.current.controller.signal.aborted)
         return active.current.promise;
       const request = ++sequence.current;
@@ -63,6 +66,8 @@ export default function useCentralResource<T>(
         .catch((error) => {
           if (identity.current !== key || sequence.current !== request || controller.signal.aborted)
             return undefined;
+          if (error instanceof BillingApiError && error.retryAt !== null)
+            retryAt.current = error.retryAt;
           setStored((old) => ({
             ...old,
             key,
@@ -75,7 +80,9 @@ export default function useCentralResource<T>(
             error:
               error instanceof BillingApiError && error.status === 403
                 ? "Seu acesso permite apenas o resumo da assinatura."
-                : "Não foi possível carregar estas informações. Tente novamente.",
+                : error instanceof BillingApiError && error.status === 429
+                  ? error.message
+                  : "Não foi possível carregar estas informações. Tente novamente.",
           }));
           return undefined;
         })
@@ -105,7 +112,11 @@ export default function useCentralResource<T>(
     ...state,
     revalidate,
     retry: () => {
-      if (!active.current || active.current.controller.signal.aborted) setRetry((n) => n + 1);
+      if (
+        Date.now() >= retryAt.current &&
+        (!active.current || active.current.controller.signal.aborted)
+      )
+        setRetry((n) => n + 1);
     },
   };
 }

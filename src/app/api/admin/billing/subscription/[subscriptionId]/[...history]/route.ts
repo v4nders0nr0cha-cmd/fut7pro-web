@@ -7,7 +7,7 @@ import {
   buildHeaders,
   forwardResponse,
 } from "@/app/api/_proxy/helpers";
-import { ensureScopedSubscription } from "../../_scope";
+import { ensureScopedSubscription, scopeErrorResponse } from "../../_scope";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -29,8 +29,8 @@ export async function GET(
     )
   )
     return jsonResponse({ error: "Consulta não encontrada" }, { status: 404 });
-  const scope = await ensureScopedSubscription(user, subscriptionId);
-  if ("error" in scope) return jsonResponse({ error: scope.error }, { status: scope.status });
+  const scope = await ensureScopedSubscription(user, subscriptionId, true);
+  if ("error" in scope) return scopeErrorResponse(scope);
   const query = new URLSearchParams();
   for (const key of ["limit", "cursor", "status", "from", "to", "category", "eventType", "kind"]) {
     const value = req.nextUrl.searchParams.get(key);
@@ -41,7 +41,7 @@ export async function GET(
     headers: buildHeaders(user, scope.tenantSlug),
     cache: "no-store",
   });
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }
 
 export async function POST(
@@ -60,12 +60,12 @@ export async function POST(
   )
     return jsonResponse({ error: "Operação não encontrada" }, { status: 404 });
   const scope = await ensureScopedSubscription(user, subscriptionId);
-  if ("error" in scope) return jsonResponse({ error: scope.error }, { status: scope.status });
+  if ("error" in scope) return scopeErrorResponse(scope);
   const url = `${getApiBase()}/billing/subscription/${encodeURIComponent(subscriptionId)}/invoices/${encodeURIComponent(history[1])}/reconcile`;
   const { response, body } = await proxyBackend(url, {
     method: "POST",
     headers: buildHeaders(user, scope.tenantSlug),
     cache: "no-store",
   });
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

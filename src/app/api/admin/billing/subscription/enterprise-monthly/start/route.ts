@@ -7,7 +7,7 @@ import {
   proxyBackend,
   requireUser,
 } from "../../../../../_proxy/helpers";
-import { resolveScopedTenant } from "../../_scope";
+import { resolveScopedTenant, scopeErrorResponse } from "../../_scope";
 
 export const runtime = "nodejs";
 export const revalidate = 0;
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   const scopedTenant = await resolveScopedTenant(user);
   if ("error" in scopedTenant) {
-    return jsonResponse({ error: scopedTenant.error }, { status: scopedTenant.status });
+    return scopeErrorResponse(scopedTenant);
   }
 
   if (payload.tenantId && payload.tenantId !== scopedTenant.tenantId) {
@@ -52,5 +52,5 @@ export async function POST(req: NextRequest) {
     }
   );
 
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

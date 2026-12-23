@@ -25,5 +25,5 @@ export async function GET(_req: NextRequest) {
     cache: "no-store",
   });
 
-  return forwardResponse(response.status, body);
+  return forwardResponse(response.status, body, response);
 }

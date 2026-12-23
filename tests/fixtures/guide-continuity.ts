@@ -206,14 +206,14 @@ export async function installGuide(page: Page) {
     },
   };
 }
-export async function login(page: Page) {
+export async function login(page: Page, email = "presidente@fixture.invalid") {
   if (new URL(page.url()).pathname !== "/admin/login") await page.goto("/admin/login");
   // Choosing the mode proves client hydration before filling controlled fields.
   await page.getByRole("button", { name: "Entrar com senha", exact: true }).click();
   await expect(page.getByTestId("admin-login-password")).toBeVisible();
-  await page.getByTestId("admin-login-email").fill("presidente@fixture.invalid");
+  await page.getByTestId("admin-login-email").fill(email);
   await page.getByTestId("admin-login-password").fill("fixture-only-password");
-  await expect(page.getByTestId("admin-login-email")).toHaveValue("presidente@fixture.invalid");
+  await expect(page.getByTestId("admin-login-email")).toHaveValue(email);
   await page.getByTestId("admin-login-submit").click();
   await expect(page).toHaveURL(/\/admin\/dashboard/, { timeout: 90_000 });
 }
